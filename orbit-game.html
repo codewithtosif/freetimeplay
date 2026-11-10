@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orbit Switch – Ring Badlo, Bacho!</title>
+<style>
+:root{--bg:#f4f1ec;--fg:#1d1a24;--mute:#7a7585;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f0e17;--fg:#f3f0fa;--mute:#9a94ab;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f0e17;--fg:#f3f0fa;--mute:#9a94ab;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;pointer-events:none}
+#score{font-size:60px;font-weight:800;line-height:1}
+#sub{font-size:14px;color:var(--mute);margin-top:4px}
+#msg{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 9%);text-align:center;pointer-events:none;font-size:20px;font-weight:700}
+#msg small{display:block;font-weight:400;font-size:14px;color:var(--mute);margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="score">0</div><div id="sub"></div></div>
+<div id="msg"></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const $s=document.getElementById('score'),$sub=document.getElementById('sub'),$m=document.getElementById('msg');
+let W,H,dpr,cx,cy,R=[0,0],bg='#0f0e17',fg='#fff';
+let a,ring,pr,obs,nextS,score,over,running,best=0,last=0,shake=0;
+try{best=+localStorage.getItem('orbitBest')||0}catch(e){}
+function rs(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ cx=W/2;cy=H*0.5;const m=Math.min(W,H);R[0]=m*0.22;R[1]=R[0]+m*0.14;
+ const cs=getComputedStyle(document.documentElement);bg=cs.getPropertyValue('--bg').trim();fg=cs.getPropertyValue('--fg').trim();pr=R[ring||0]}
+addEventListener('resize',rs);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(rs,50));
+function reset(){a=0;ring=0;pr=R[0];obs=[];nextS=2.2;score=0;over=false;shake=0;fill();ui()}
+function fill(){while(nextS<a+4){
+  const l=0.45+Math.random()*0.35,r=Math.random()<0.6?(obs.length?1-obs[obs.length-1].r:0):(obs.length?obs[obs.length-1].r:0);
+  obs.push({s:nextS,l:l,r:r,passed:false});
+  nextS+=l+Math.max(0.55,1.3-score*0.012)}}
+function ui(){$s.textContent=score;$sub.textContent=over?'':'Best: '+best}
+function tap(){
+ if(over){reset();running=true;$m.innerHTML='';return}
+ if(!running){running=true;$m.innerHTML='';return}
+ ring=1-ring}
+function die(){over=true;running=false;shake=1;
+ const nb=score>best;if(nb){best=score;try{localStorage.setItem('orbitBest',best)}catch(e){}}
+ $sub.textContent='';
+ $m.innerHTML=(nb?'🏆 Naya record: '+score:'Score: '+score+' · Best: '+best)+'<small>Tap karo – ek aur try!</small>'}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();tap()});
+addEventListener('keydown',e=>{if(e.code==='Space')tap()});
+function frame(t){
+ const dt=Math.min((t-last)/1000||0,0.05);last=t;
+ if(running){
+  a+=(1.5+Math.min(score*0.025,1.8))*dt;
+  fill();
+  for(const o of obs){
+   if(!o.passed&&a>o.s+o.l){o.passed=true;score++;ui()}
+   if(a>o.s+0.04&&a<o.s+o.l-0.04&&Math.abs(pr-R[o.r])<13){die();break}}
+  obs=obs.filter(o=>o.s+o.l>a-1)}
+ pr+=(R[ring]-pr)*Math.min(1,dt*18);
+ shake*=0.9;
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.save();ctx.translate(cx+(Math.random()-.5)*shake*14,cy+(Math.random()-.5)*shake*14);
+ ctx.rotate(-Math.PI/2-a);
+ ctx.lineWidth=18;ctx.strokeStyle=fg;ctx.globalAlpha=0.1;
+ for(let i=0;i<2;i++){ctx.beginPath();ctx.arc(0,0,R[i],0,Math.PI*2);ctx.stroke()}
+ ctx.globalAlpha=1;
+ for(const o of obs){ctx.strokeStyle='hsl('+((o.s*40)%360+330)%360+',85%,60%)';ctx.beginPath();ctx.arc(0,0,R[o.r],o.s,o.s+o.l);ctx.stroke()}
+ ctx.lineWidth=6;ctx.lineCap='round';ctx.strokeStyle='hsl(190,90%,55%)';ctx.globalAlpha=0.35;
+ ctx.beginPath();ctx.arc(0,0,pr,a-0.4,a);ctx.stroke();ctx.globalAlpha=1;
+ ctx.fillStyle=over?'hsl(0,80%,60%)':'hsl(190,95%,55%)';
+ ctx.beginPath();ctx.arc(Math.cos(a)*pr,Math.sin(a)*pr,9,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+ requestAnimationFrame(frame)}
+rs();reset();running=false;
+$m.innerHTML='Tap karo ring badalne ke liye<small>Andar ↔ bahar. Rukawat se bacho!</small>';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

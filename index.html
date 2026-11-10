@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Free Time Play</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff7a45">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--fg:#1f1b2e;--mute:#8a8497;--line:#e4ddd0;--acc:#ff7a45;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#14121c;--card:#242038;--fg:#f2effb;--mute:#a09ab8;--line:#352f4d;--acc:#ff9466;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+#menu{height:100%;overflow-y:auto;max-width:520px;margin:0 auto;padding:18px 14px 24px}
+h1{margin:6px 0 2px;font-size:28px}
+.s{color:var(--mute);margin:0 0 16px;font-size:14px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.c{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;min-height:130px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;text-align:center}
+.c:active{transform:scale(.97);border-color:var(--acc)}
+.c .e{font-size:42px}
+.c b{font-size:15px}
+.c small{color:var(--mute);font-size:12px}
+#play{display:none;height:100%;flex-direction:column}
+#bar{display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--card)}
+#bk{border:none;background:var(--acc);color:#fff;font:inherit;font-weight:700;padding:8px 14px;border-radius:10px;min-height:36px;cursor:pointer}
+#tt{font-weight:700}
+iframe{flex:1;width:100%;border:0;background:var(--bg)}
+</style>
+</head>
+<body>
+<div id="menu">
+ <h1>🎮 Free Time Play</h1>
+ <p class="s">8 games, ek hi app. Koi bhi chuno aur khelo!</p>
+ <div class="g" id="g"></div>
+</div>
+<div id="play"><div id="bar"><button id="bk">← Menu</button><span id="tt"></span></div><iframe id="fr" title="game"></iframe></div>
+<script>
+const G=[['🧱','Stack Tower','Seedha block jamao','stack-game'],['🪐','Orbit Switch','Ring badlo, bacho','orbit-game'],['☕','Chai Tycoon','Tapri se empire','chai-tycoon'],['🧠','Yaad Rakho','Memory challenge','yaad-rakho'],['🏹','Arrow Escape','Tir nikalo puzzle','arrow-escape'],['🐴','Janwar Merge','Chuhe se Dragon','janwar-merge'],['🐎','Janwar Dash','Daud lagao','janwar-dash'],['🐭','Chuha Pakdo','30 second challenge','chuha-pakdo']];
+const $=id=>document.getElementById(id);
+$('g').innerHTML=G.map((x,i)=>'<button class="c" data-i="'+i+'"><span class="e">'+x[0]+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('');
+function open(i){$('tt').textContent=G[i][0]+' '+G[i][1];$('fr').src=G[i][3]+'.html';$('menu').style.display='none';$('play').style.display='flex'}
+function close(){$('fr').src='about:blank';$('play').style.display='none';$('menu').style.display='block'}
+document.querySelectorAll('.c').forEach(b=>b.onclick=()=>open(+b.dataset.i));
+$('bk').onclick=close;
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
