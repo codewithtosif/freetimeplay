@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>15 Puzzle – Slide in Order</title>
+<style>
+:root{--bg:#f2f4f7;--board:#dce1e8;--tile:#fff;--ok:#d3f9d8;--fg:#1d2430;--mute:#687385;--acc:#3b5bdb;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131a;--board:#1f2533;--tile:#2b3347;--ok:#1e3a28;--fg:#eef2ff;--mute:#9aa5bd;--acc:#748ffc;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10131a;--board:#1f2533;--tile:#2b3347;--ok:#1e3a28;--fg:#eef2ff;--mute:#9aa5bd;--acc:#748ffc;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+#app{height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px}
+#top{display:flex;justify-content:space-between;align-items:center;width:min(92vw,390px);font-weight:700;font-size:15px}
+#ctrl{display:flex;gap:8px;width:min(92vw,390px);justify-content:space-between}
+.pill{border:1px solid var(--board);background:var(--tile);color:var(--fg);font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:10px;min-height:40px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--acc);color:#fff;border-color:var(--acc)}
+#board{background:var(--board);padding:8px;border-radius:16px;display:grid;gap:8px;width:min(92vw,52dvh,390px);aspect-ratio:1}
+.t{border:none;border-radius:12px;background:var(--tile);color:var(--fg);font-size:clamp(22px,7vw,34px);font-weight:800;cursor:pointer;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.1)}
+.t.ok{background:var(--ok)}
+.t.empty{background:transparent;box-shadow:none;cursor:default}
+#msg{font-size:16px;font-weight:700;min-height:24px;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top"><span>Moves: <b id="mv">0</b></span><span>⏱ <b id="tm">0</b>s</span><span id="bs">Best: —</span></div>
+ <div id="ctrl">
+  <div style="display:flex;gap:6px">
+   <button class="pill" data-n="3" aria-pressed="false">3×3</button>
+   <button class="pill" data-n="4" aria-pressed="true">4×4</button>
+  </div>
+  <button class="pill" id="go">Shuffle</button>
+ </div>
+ <div id="board" role="group" aria-label="Sliding puzzle board"></div>
+ <div id="msg">Slide the tiles into 1, 2, 3… order!</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let N=4,b=[],moves=0,sec=0,tick=null,done=false,best=0;
+try{best=+localStorage.getItem('puzzle15Best')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
+function neighbors(z){
+ const r=Math.floor(z/N),c=z%N,out=[];
+ if(r>0)out.push(z-N);if(r<N-1)out.push(z+N);if(c>0)out.push(z-1);if(c<N-1)out.push(z+1);
+ return out;
+}
+function shuffle(){
+ clearInterval(tick);tick=null;moves=0;sec=0;done=false;
+ b=Array.from({length:N*N},(_,i)=>i===N*N-1?0:i+1);
+ let prev=-1;
+ for(let s=0;s<N*N*18;s++){
+  const z=b.indexOf(0),nb=neighbors(z).filter(x=>x!==prev);
+  const pick=nb[Math.floor(Math.random()*nb.length)];
+  [b[z],b[pick]]=[b[pick],b[z]];prev=z;
+ }
+ $('msg').textContent='Slide tiles into 1 to '+(N*N-1)+' order!';
+ render();
+}
+function tap(i){
+ if(done||b[i]===0)return;
+ const z=b.indexOf(0);
+ if(!neighbors(z).includes(i))return;
+ if(!tick)tick=setInterval(()=>{sec++;$('tm').textContent=sec},1000);
+ [b[z],b[i]]=[b[i],b[z]];moves++;
+ if(b.every((v,k)=>v===(k===N*N-1?0:k+1))){
+  done=true;clearInterval(tick);tick=null;
+  if(!best||moves<best){best=moves;try{localStorage.setItem('puzzle15Best',best)}catch(e){}}
+  $('msg').textContent='Solved in '+moves+' moves ('+sec+'s)! 🎉';
+ }
+ render();
+}
+function render(){
+ $('mv').textContent=moves;$('tm').textContent=sec;$('bs').textContent=best?'Best: '+best+'m':'Best: —';
+ const el=$('board');el.style.gridTemplateColumns='repeat('+N+',1fr)';el.style.gridTemplateRows='repeat('+N+',1fr)';el.innerHTML='';
+ b.forEach((v,i)=>{
+  const bt=document.createElement('button');
+  bt.className='t'+(v===0?' empty':(v===i+1?' ok':''));
+  bt.textContent=v||'';
+  bt.setAttribute('aria-label',v?'Tile '+v:'Empty space');
+  if(v)bt.onclick=()=>tap(i);
+  el.appendChild(bt);
+ });
+}
+document.querySelectorAll('[data-n]').forEach(p=>p.onclick=()=>{
+ N=+p.dataset.n;
+ document.querySelectorAll('[data-n]').forEach(x=>x.setAttribute('aria-pressed',String(x===p)));
+ shuffle();
+});
+$('go').onclick=shuffle;shuffle();
+</script>
+</body>
+</html>

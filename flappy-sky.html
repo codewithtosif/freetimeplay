@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Sky Hop – Endless Flier</title>
+<style>
+:root{--bg1:#74c0fc;--bg2:#d0ebff;--fg:#162436;--mute:#3d5570;--pipe:#2f9e44;--pipe2:#237032;--acc:#ff922b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0d1326;--bg2:#1b2645;--fg:#f1f5ff;--mute:#9eb0d4;--pipe:#37b24d;--pipe2:#2b8a3e;--acc:#ffa94d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg1:#0d1326;--bg2:#1b2645;--fg:#f1f5ff;--mute:#9eb0d4;--pipe:#37b24d;--pipe2:#2b8a3e;--acc:#ffa94d;color-scheme:dark}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg1);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);left:0;right:0;text-align:center;pointer-events:none}
+#sc{font-size:clamp(46px,12vw,64px);font-weight:800;line-height:1;text-shadow:0 2px 10px rgba(0,0,0,.18)}
+#bs{font-size:14px;color:var(--mute);font-weight:600;margin-top:4px}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 14%);text-align:center;font-size:20px;font-weight:800;pointer-events:none;text-wrap:balance}
+#msg small{display:block;font-size:14px;font-weight:500;color:var(--mute);margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Sky Hop game canvas"></canvas>
+<div id="hud"><div id="sc">0</div><div id="bs"></div></div>
+<div id="msg"></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
+let W=360,H=640,dpr=1,bg1='#74c0fc',bg2='#d0ebff',pc='#2f9e44',pc2='#237032';
+let bird={x:90,y:260,vy:0,r:16},pipes=[],score=0,best=0,state='idle',last=0,spawn=0,tRun=0;
+try{best=+localStorage.getItem('skyHopBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme'){applyTheme(e.data.theme);setTimeout(rs,20)}});
+function rs(){
+ dpr=window.devicePixelRatio||1;W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;
+ cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ bird.x=Math.max(70,W*0.24);
+ const cs=getComputedStyle(document.documentElement);
+ bg1=cs.getPropertyValue('--bg1').trim();bg2=cs.getPropertyValue('--bg2').trim();
+ pc=cs.getPropertyValue('--pipe').trim();pc2=cs.getPropertyValue('--pipe2').trim();
+}
+addEventListener('resize',rs);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(rs,50));
+function hud(){$('sc').textContent=score;$('bs').textContent='Best: '+best}
+function reset(){bird.y=H*0.44;bird.vy=0;pipes=[];score=0;spawn=1.1;state='play';$('msg').innerHTML='';hud();flap()}
+function flap(){
+ if(state==='idle'||state==='over'){reset();return}
+ bird.vy=-Math.min(430,Math.max(330,H*0.58));
+}
+function die(){
+ state='over';
+ const nb=score>best;if(nb){best=score;try{localStorage.setItem('skyHopBest',best)}catch(e){}}
+ const medal=score>=30?'🥇 Gold':score>=15?'🥈 Silver':score>=5?'🥉 Bronze':'';
+ hud();
+ $('msg').innerHTML=(nb?'🏆 New record: '+score:'Game Over! Score: '+score)+
+  '<small>'+(medal?medal+' · ':'')+'Best: '+best+' · Tap to play again</small>';
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});
+addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='ArrowUp'||e.code==='Enter')&&!e.repeat){e.preventDefault();flap()}});
+function frame(t){
+ const dt=last?Math.min((t-last)/1000,0.04):1/60;last=t;tRun+=dt;
+ const grav=Math.max(980,H*1.55),sp=Math.min(280,190+score*2.2),pw=Math.max(54,Math.min(72,W*0.14));
+ const gap=Math.max(145,Math.min(200,H*0.28)-Math.min(score*1.2,28));
+ if(state==='idle'){bird.y=H*0.44+Math.sin(tRun*3)*14}
+ if(state==='play'){
+  bird.vy+=grav*dt;bird.y+=bird.vy*dt;
+  spawn-=dt;
+  if(spawn<=0){
+   const minY=75,maxY=H-gap-85,gy=minY+Math.random()*Math.max(40,maxY-minY);
+   pipes.push({x:W+pw,gy,gap,w:pw,p:false});
+   spawn=Math.max(1.25,1.85-score*0.01);
+  }
+  for(const p of pipes){
+   p.x-=sp*dt;
+   if(!p.p&&p.x+p.w<bird.x){p.p=true;score++;hud()}
+   if(bird.x+bird.r-3>p.x&&bird.x-bird.r+3<p.x+p.w){
+    if(bird.y-bird.r+3<p.gy||bird.y+bird.r-3>p.gy+p.gap){die();break}
+   }
+  }
+  pipes=pipes.filter(p=>p.x+p.w>-20);
+  if(bird.y+bird.r>H-18||bird.y-bird.r<0)die();
+ }
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,bg1);g.addColorStop(1,bg2);
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.35)';
+ const cx1=(W-(tRun*24)%(W+160));
+ ctx.beginPath();ctx.arc(cx1,H*.18,28,0,Math.PI*2);ctx.arc(cx1+28,H*.18,22,0,Math.PI*2);ctx.fill();
+ for(const p of pipes){
+  ctx.fillStyle=pc;ctx.fillRect(p.x,0,p.w,p.gy);ctx.fillRect(p.x,p.gy+p.gap,p.w,H-p.gy-p.gap);
+  ctx.fillStyle=pc2;ctx.fillRect(p.x-4,p.gy-18,p.w+8,18);ctx.fillRect(p.x-4,p.gy+p.gap,p.w+8,18);
+ }
+ ctx.fillStyle='#5c940d';ctx.fillRect(0,H-18,W,18);
+ ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(Math.max(-0.55,Math.min(1.05,bird.vy/520)));
+ ctx.fillStyle='#ffd43b';ctx.beginPath();ctx.arc(0,0,bird.r,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fab005';ctx.beginPath();ctx.ellipse(-4,3,9,5,Math.sin(tRun*18)*0.25,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(6,-4,5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#111';ctx.beginPath();ctx.arc(7,-4,2.5,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#ff6b35';ctx.beginPath();ctx.moveTo(12,-1);ctx.lineTo(22,3);ctx.lineTo(12,7);ctx.closePath();ctx.fill();
+ ctx.restore();
+ requestAnimationFrame(frame);
+}
+rs();hud();
+$('msg').innerHTML='Sky Hop 🐦<small>Tap or press Space to fly through the gates</small>';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

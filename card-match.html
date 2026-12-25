@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Card Match – Find All Pairs</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--back:#ff7a45;--fg:#1f1b2e;--mute:#7a7585;--line:#e2dcd0;--done:#2f9e44;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13111c;--card:#252038;--back:#ff8b5e;--fg:#f3f0fa;--mute:#9a94b0;--line:#352f4d;--done:#40c057;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13111c;--card:#252038;--back:#ff8b5e;--fg:#f3f0fa;--mute:#9a94b0;--line:#352f4d;--done:#40c057;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+#app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+#top,#ctrl{display:flex;justify-content:space-between;align-items:center;width:min(94vw,420px);gap:8px;font-weight:700;font-size:15px}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;min-height:40px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--back);color:#fff;border-color:var(--back)}
+#board{display:grid;gap:8px;width:min(94vw,56dvh,420px)}
+.card{aspect-ratio:1;border:2px solid var(--line);border-radius:14px;background:var(--back);color:#fff;font-size:clamp(24px,7.5vw,38px);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:transform .12s,background .15s}
+.card.open{background:var(--card);color:var(--fg)}
+.card.match{background:var(--card);border-color:var(--done);opacity:.78;cursor:default}
+#msg{font-size:16px;font-weight:700;text-align:center;min-height:24px}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top"><span>Moves: <b id="mv">0</b></span><span>⏱ <b id="tm">0</b>s</span><span id="bs">Best: —</span></div>
+ <div id="ctrl">
+  <div style="display:flex;gap:6px">
+   <button class="pill" data-g="4,3" aria-pressed="true">4×3</button>
+   <button class="pill" data-g="4,4" aria-pressed="false">4×4</button>
+   <button class="pill" data-g="5,4" aria-pressed="false">5×4</button>
+  </div>
+  <button class="pill" id="go">New</button>
+ </div>
+ <div id="board" role="group" aria-label="Card matching grid"></div>
+ <div id="msg">Flip two cards to match pairs!</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const POOL=['🚀','🎸','🍕','🦄','⚽','🌈','🍩','🐼','🎧','💎'];
+let cols=4,rows=3,deck=[],openIdx=[],matched=new Set(),moves=0,sec=0,tick=null,lock=false,best=0;
+try{best=+localStorage.getItem('cardMatchBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
+function start(){
+ clearInterval(tick);tick=null;
+ const pairs=(cols*rows)/2;
+ deck=[...POOL.slice(0,pairs),...POOL.slice(0,pairs)].sort(()=>Math.random()-.5);
+ openIdx=[];matched=new Set();moves=0;sec=0;lock=false;
+ $('msg').textContent='Flip two cards to match pairs!';
+ render();
+}
+function flip(i){
+ if(lock||openIdx.includes(i)||matched.has(i))return;
+ if(!tick)tick=setInterval(()=>{sec++;$('tm').textContent=sec},1000);
+ openIdx.push(i);render();
+ if(openIdx.length===2){
+  moves++;lock=true;
+  const [a,b]=openIdx;
+  if(deck[a]===deck[b]){
+   matched.add(a);matched.add(b);openIdx=[];lock=false;render();
+   if(matched.size===deck.length){
+    clearInterval(tick);tick=null;
+    if(!best||moves<best){best=moves;try{localStorage.setItem('cardMatchBest',best)}catch(e){}}
+    $('msg').textContent='Matched all in '+moves+' moves ('+sec+'s)! 🎉';render();
+   }
+  }else{
+   setTimeout(()=>{openIdx=[];lock=false;render()},650);
+  }
+ }
+}
+function render(){
+ $('mv').textContent=moves;$('tm').textContent=sec;$('bs').textContent=best?'Best: '+best+'m':'Best: —';
+ const el=$('board');el.style.gridTemplateColumns='repeat('+cols+',1fr)';el.innerHTML='';
+ deck.forEach((em,i)=>{
+  const isO=openIdx.includes(i)||matched.has(i),isM=matched.has(i);
+  const bt=document.createElement('button');
+  bt.className='card'+(isO?' open':'')+(isM?' match':'');
+  bt.textContent=isO?em:'?';
+  bt.setAttribute('aria-label',isO?em:'Hidden card '+(i+1));
+  bt.onclick=()=>flip(i);
+  el.appendChild(bt);
+ });
+}
+document.querySelectorAll('[data-g]').forEach(p=>p.onclick=()=>{
+ [cols,rows]=p.dataset.g.split(',').map(Number);
+ document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===p)));
+ start();
+});
+$('go').onclick=start;start();
+</script>
+</body>
+</html>

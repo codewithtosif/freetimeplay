@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Reflex Test – Reaction Speed</title>
+<style>
+:root{--bg:#228be6;--wait:#e03131;--go:#2f9e44;--fg:#fff;--mute:rgba(255,255,255,.85);color-scheme:dark;box-sizing:border-box}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+#pad{height:100%;width:100%;border:none;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;cursor:pointer;transition:background .08s}
+#pad.wait{background:var(--wait)}
+#pad.go{background:var(--go)}
+#icon{font-size:64px}
+#title{font-size:clamp(28px,8vw,44px);font-weight:900;text-wrap:balance}
+#sub{font-size:18px;color:var(--mute);max-width:340px;text-wrap:pretty}
+#hist{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.chip{background:rgba(0,0,0,.22);padding:6px 12px;border-radius:10px;font-weight:700;font-size:14px}
+#best{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;font-weight:700;font-size:15px;color:var(--mute);pointer-events:none}
+</style>
+</head>
+<body>
+<div id="best">Best Avg: —</div>
+<button id="pad" aria-label="Reaction test area">
+ <div id="icon" aria-hidden="true">⚡</div>
+ <div id="title">Reflex Test</div>
+ <div id="sub">Tap when the screen turns GREEN. 5 rounds to measure your average speed!</div>
+ <div id="hist"></div>
+</button>
+<script>
+const $=id=>document.getElementById(id);
+let state='idle',tStart=0,timer=null,rounds=[],best=0;
+try{best=+localStorage.getItem('reflexBest')||0}catch(e){}
+function showBest(){$('best').textContent=best?'Best Avg: '+best+' ms':'Best Avg: —'}
+function renderHist(){$('hist').innerHTML=rounds.map((r,i)=>'<span class="chip">R'+(i+1)+': '+r+' ms</span>').join('')}
+function queue(){
+ clearTimeout(timer);
+ state='wait';$('pad').className='wait';
+ $('icon').textContent='🔴';$('title').textContent='Wait for green…';$('sub').textContent='Do not tap yet!';
+ timer=setTimeout(()=>{
+  state='go';tStart=performance.now();
+  $('pad').className='go';$('icon').textContent='🟢';$('title').textContent='TAP NOW!';$('sub').textContent='';
+ },1400+Math.random()*2800);
+}
+function press(){
+ if(state==='idle'||state==='done'){rounds=[];renderHist();queue();return}
+ if(state==='wait'){
+  clearTimeout(timer);state='early';$('pad').className='';
+  $('icon').textContent='⚠️';$('title').textContent='Too soon!';$('sub').textContent='Tap to retry this round.';
+  return;
+ }
+ if(state==='early'){queue();return}
+ if(state==='go'){
+  const ms=Math.round(performance.now()-tStart);
+  rounds.push(ms);renderHist();
+  if(rounds.length>=5){
+   state='done';$('pad').className='';
+   const avg=Math.round(rounds.reduce((a,b)=>a+b,0)/rounds.length);
+   const nb=!best||avg<best;
+   if(nb){best=avg;try{localStorage.setItem('reflexBest',best)}catch(e){}}
+   showBest();
+   const rank=avg<210?'Lightning fast! ⚡':avg<270?'Sharp reflexes! 🔥':avg<340?'Solid speed! 👍':'Keep practicing! 💪';
+   $('icon').textContent='🏁';$('title').textContent=avg+' ms avg';
+   $('sub').textContent=(nb?'🏆 New record! ':'')+rank+' Tap to test again.';
+  }else{
+   state='result';$('pad').className='';
+   $('icon').textContent='⏱️';$('title').textContent=ms+' ms';
+   $('sub').textContent='Round '+rounds.length+'/5 complete. Tap for next round!';
+  }
+  return;
+ }
+ if(state==='result'){queue()}
+}
+let handled=false;
+$('pad').addEventListener('pointerdown',e=>{e.preventDefault();handled=true;press()});
+$('pad').addEventListener('click',()=>{if(handled){handled=false;return}press()});
+addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();press()}});
+showBest();
+</script>
+</body>
+</html>

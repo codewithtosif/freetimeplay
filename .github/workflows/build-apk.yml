@@ -1,50 +1,105 @@
-name: Build APK
+name: Build Play Store APK & AAB
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      APP_VERSION_NAME: 1.0.${{ github.run_number }}
+      ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - name: Install
+          java-version: 21
+
+      - name: Install dependencies
         run: npm install
+
       - name: Prepare web files
         run: |
+          rm -rf www
           mkdir -p www
-          cp *.html *.json *.png sw.js www/
-          rm -f www/package.json www/capacitor.config.json
-      - name: Add Android
+          cp *.html manifest.json icon-192.png icon-512.png sw.js ads.js www/
+
+      - name: Add & sync Android platform (Capacitor 8 / API 36)
         run: |
           npx cap add android
           npx cap sync android
-      - name: Make icons
+
+      - name: Generate launcher icons
         run: python3 make_icons.py
-      - name: Build debug APK
+
+      - name: Decode release keystore (if configured)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "${{ secrets.KEYSTORE_PASSWORD }}" ] && [ -n "${{ secrets.KEY_ALIAS }}" ] && [ -n "${{ secrets.KEY_PASSWORD }}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=$RUNNER_TEMP/release.keystore" >> "$GITHUB_OUTPUT"
+            echo "Release signing enabled."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=" >> "$GITHUB_OUTPUT"
+            echo "No signing secrets found — building unsigned release AAB + debug APK."
+          fi
+
+      - name: Configure Android for Play Store & AdMob
+        env:
+          KEYSTORE_FILE: ${{ steps.signing.outputs.keystore_path }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: python3 scripts/configure-android.py
+
+      - name: Build APK & AAB
         working-directory: android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk FreeTimePlay.apk
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: FreeTimePlay
-          path: FreeTimePlay.apk
-      - name: Publish release
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease bundleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../FreeTimePlay.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../FreeTimePlay.aab
+          else
+            ./gradlew assembleDebug bundleRelease
+            cp app/build/outputs/apk/debug/app-debug.apk ../FreeTimePlay.apk
+            cp app/build/outputs/bundle/release/app-release.aab ../FreeTimePlay.aab
+          fi
+
+      - name: Cleanup keystore from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Publish APK & AAB to GitHub Release (no Actions artifact storage used)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Free Time Play build ${{ github.run_number }}
-          files: FreeTimePlay.apk
+          name: Free Time Play v1.0.${{ github.run_number }}
+          body: |
+            - **Files:** `FreeTimePlay.apk` & `FreeTimePlay.aab` (Android 16 / API 36, Capacitor 8 + AdMob)
+            - **Signed:** `${{ steps.signing.outputs.signed }}`
+            - Uploaded directly to GitHub Releases — **0 MB Actions artifact storage used**.
+            - See `PLAYSTORE_GUIDE.md` to add your live AdMob IDs and Play Store signing secrets.
+          files: |
+            FreeTimePlay.apk
+            FreeTimePlay.aab

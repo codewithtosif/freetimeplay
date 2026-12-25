@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Classic Snake – Grow &amp; Survive</title>
+<style>
+:root{--bg:#f2f5f0;--card:#fff;--grid:#e4ebe0;--fg:#1c261b;--mute:#6c7a69;--acc:#2f9e44;--head:#1e7a31;--food:#e8590c;--line:#d5dfd0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111712;--card:#1a241b;--grid:#202d22;--fg:#edf5ec;--mute:#8fa38d;--acc:#40c057;--head:#69db7c;--food:#ff7b3b;--line:#2b3b2d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111712;--card:#1a241b;--grid:#202d22;--fg:#edf5ec;--mute:#8fa38d;--acc:#40c057;--head:#69db7c;--food:#ff7b3b;--line:#2b3b2d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+#app{height:100%;max-width:460px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+#top{display:flex;justify-content:space-between;align-items:center;width:min(92vw,420px);gap:8px}
+#scBox{font-weight:800;font-size:22px;line-height:1.1}
+#scBox small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:13px;font-weight:600;padding:8px 12px;border-radius:10px;min-height:40px;cursor:pointer}
+canvas{display:block;width:min(92vw,46dvh,420px);height:min(92vw,46dvh,420px);border-radius:16px;background:var(--card);border:2px solid var(--line)}
+#dpad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(2,48px);gap:6px;margin-top:2px}
+#dpad button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;font-size:20px;cursor:pointer;padding:0;min-height:44px}
+#dpad button:active{background:var(--acc);color:#fff}
+#dpad .u{grid-column:2;grid-row:1}#dpad .l{grid-column:1;grid-row:2}#dpad .d{grid-column:2;grid-row:2}#dpad .r{grid-column:3;grid-row:2}
+#msg{min-height:24px;font-size:14px;font-weight:700;text-align:center;color:var(--mute)}
+#go{border:none;background:var(--acc);color:#fff;font:inherit;font-weight:700;padding:10px 26px;border-radius:12px;min-height:44px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top">
+  <div id="scBox"><span id="sc">0</span><small id="bs">Best: 0</small></div>
+  <button class="pill" id="mode" aria-pressed="false">Walls: Solid</button>
+  <button class="pill" id="go">Start</button>
+ </div>
+ <canvas id="c" aria-label="Snake game board"></canvas>
+ <div id="msg">Swipe, arrows, or buttons to steer</div>
+ <div id="dpad" aria-label="Directional controls">
+  <button class="u" data-d="0" aria-label="Up">▲</button>
+  <button class="l" data-d="3" aria-label="Left">◄</button>
+  <button class="d" data-d="2" aria-label="Down">▼</button>
+  <button class="r" data-d="1" aria-label="Right">►</button>
+ </div>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
+const N=16,DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+let snake=[],dir=1,qdir=1,food=null,score=0,best=0,running=false,over=false,wrap=false,timer=null,sx=0,sy=0;
+try{best=+localStorage.getItem('snakeBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme'){applyTheme(e.data.theme);setTimeout(draw,20)}});
+function rs(){const dpr=window.devicePixelRatio||1,s=cv.clientWidth||320;cv.width=s*dpr;cv.height=s*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+addEventListener('resize',rs);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(draw,50));
+function col(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function placeFood(){
+ const free=[];
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!snake.some(s=>s.x===x&&s.y===y))free.push({x,y});
+ food=free.length?free[Math.floor(Math.random()*free.length)]:null;
+}
+function reset(){
+ clearTimeout(timer);
+ snake=[{x:7,y:8},{x:6,y:8},{x:5,y:8}];
+ dir=1;qdir=1;score=0;over=false;running=true;
+ placeFood();hud();$('msg').textContent='Eat apples to grow longer!';$('go').textContent='Restart';
+ draw();loop();
+}
+function hud(){$('sc').textContent=score;$('bs').textContent='Best: '+best}
+function setDir(d){if(!running&&!over)return;if((d+2)%4===dir)return;qdir=d}
+function loop(){
+ if(!running)return;
+ const delay=Math.max(70,155-score*3);
+ timer=setTimeout(step,delay);
+}
+function step(){
+ if(!running)return;
+ dir=qdir;
+ let nx=snake[0].x+DIRS[dir][0],ny=snake[0].y+DIRS[dir][1];
+ if(wrap){nx=(nx+N)%N;ny=(ny+N)%N}
+ else if(nx<0||nx>=N||ny<0||ny>=N){return end('Hit the wall!')}
+ if(snake.some((s,i)=>i<snake.length-1&&s.x===nx&&s.y===ny))return end('Ran into yourself!');
+ snake.unshift({x:nx,y:ny});
+ if(food&&nx===food.x&&ny===food.y){
+  score++;if(score>best){best=score;try{localStorage.setItem('snakeBest',best)}catch(e){}}
+  hud();placeFood();
+  if(!food)return end('🏆 Perfect board cleared!');
+ }else{snake.pop()}
+ draw();loop();
+}
+function end(reason){
+ running=false;over=true;clearTimeout(timer);
+ if(score>best){best=score;try{localStorage.setItem('snakeBest',best)}catch(e){}}
+ hud();$('msg').textContent=reason+' Score: '+score;$('go').textContent='Play Again';
+ draw();
+}
+function draw(){
+ const s=cv.clientWidth||320,cs=s/N,card=col('--card'),grid=col('--grid'),acc=col('--acc'),head=col('--head'),fc=col('--food');
+ ctx.fillStyle=card;ctx.fillRect(0,0,s,s);
+ ctx.fillStyle=grid;
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++)if((x+y)%2===0)ctx.fillRect(x*cs,y*cs,cs,cs);
+ if(food){
+  ctx.fillStyle=fc;ctx.beginPath();
+  ctx.arc(food.x*cs+cs/2,food.y*cs+cs/2,cs*0.36,0,Math.PI*2);ctx.fill();
+ }
+ snake.forEach((p,i)=>{
+  ctx.fillStyle=i===0?head:acc;
+  const pad=i===0?1:2;
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(p.x*cs+pad,p.y*cs+pad,cs-pad*2,cs-pad*2,cs*0.28);
+  else ctx.rect(p.x*cs+pad,p.y*cs+pad,cs-pad*2,cs-pad*2);
+  ctx.fill();
+ });
+}
+$('go').onclick=reset;
+$('mode').onclick=()=>{wrap=!wrap;$('mode').textContent='Walls: '+(wrap?'Wrap':'Solid');$('mode').setAttribute('aria-pressed',String(wrap))};
+document.querySelectorAll('#dpad button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(!running&&!over)reset();setDir(+b.dataset.d)}));
+addEventListener('keydown',e=>{
+ const map={ArrowUp:0,KeyW:0,ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2,ArrowLeft:3,KeyA:3};
+ if(map[e.code]!==undefined){e.preventDefault();if(!running&&!over)reset();setDir(map[e.code])}
+ else if((e.code==='Space'||e.code==='Enter')&&!running&&!e.repeat){e.preventDefault();reset()}
+});
+cv.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+cv.addEventListener('pointerup',e=>{
+ const dx=e.clientX-sx,dy=e.clientY-sy;
+ if(Math.hypot(dx,dy)<18)return;
+ if(!running&&!over)reset();
+ setDir(Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0));
+});
+snake=[{x:7,y:8},{x:6,y:8},{x:5,y:8}];placeFood();hud();rs();
+</script>
+</body>
+</html>

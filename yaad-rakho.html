@@ -1,26 +1,28 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Yaad Rakho – Memory Brain Game</title>
+<meta name="color-scheme" content="light dark">
+<title>Memory Flash – Brain Challenge</title>
 <style>
 :root{--bg:#f3f1f8;--card:#e3dff0;--fg:#1f1b2e;--mute:#7b7592;--on:#7c5cff;--good:#22b573;--bad:#e5484d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12101b;--card:#262238;--fg:#f2effb;--mute:#9a94b3;--on:#9a82ff;--good:#34d399;--bad:#f2686d;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#12101b;--card:#262238;--fg:#f2effb;--mute:#9a94b3;--on:#9a82ff;--good:#34d399;--bad:#f2686d;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:12px}
-#hdr{display:flex;justify-content:space-between;width:min(92vw,420px);font-weight:700;font-size:17px}
-#hdr span:last-child{color:var(--mute);font-weight:500;font-size:14px;align-self:center}
-#grid{display:grid;gap:10px;width:min(92vw,56vh,420px);aspect-ratio:1}
-.t{border:none;border-radius:14px;background:var(--card);cursor:pointer;transition:background .12s,transform .12s;padding:0}
+#hdr{display:flex;justify-content:space-between;align-items:center;width:min(92vw,420px);font-weight:700;font-size:17px}
+#hdr span:nth-child(2){color:var(--mute);font-weight:600;font-size:14px}
+#grid{display:grid;gap:10px;width:min(92vw,54dvh,420px);aspect-ratio:1}
+.t{border:none;border-radius:14px;background:var(--card);cursor:pointer;transition:background .12s,transform .12s;padding:0;min-height:44px;min-width:44px}
+.t:focus-visible{outline:3px solid var(--on);outline-offset:2px}
 .t.on{background:var(--on);transform:scale(1.04)}
 .t.good{background:var(--good)}
 .t.bad{background:var(--bad);animation:sh .3s}
 .t.rev{outline:3px solid var(--on);outline-offset:-3px}
 @keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-#msg{min-height:56px;text-align:center;font-size:18px;font-weight:700}
+#msg{min-height:56px;text-align:center;font-size:18px;font-weight:700;text-wrap:balance}
 #msg small{display:block;font-weight:400;font-size:14px;color:var(--mute);margin-top:4px}
 #go{border:none;background:var(--on);color:#fff;font:inherit;font-weight:700;padding:14px 32px;border-radius:14px;min-height:48px;cursor:pointer}
 </style>
@@ -28,43 +30,67 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 <body>
 <div id="app">
  <div id="hdr"><span id="lv">Level 1</span><span id="best"></span><span id="hp">❤️❤️❤️</span></div>
- <div id="grid"></div>
+ <div id="grid" role="group" aria-label="Memory grid"></div>
  <div id="msg"></div>
- <button id="go">Shuru karo</button>
+ <button id="go">Start Game</button>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let lvl,lives,size,target,found,phase,tok=0,best=0;
+let lvl=1,lives=3,size=3,target=new Set(),found=new Set(),phase='idle',tok=0,best=0;
 try{best=+localStorage.getItem('yaadBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
 function wait(ms,t){return new Promise(r=>setTimeout(()=>r(t===tok),ms))}
 function msg(a,b){$('msg').innerHTML=a+(b?'<small>'+b+'</small>':'')}
 function hud(){$('lv').textContent='Level '+lvl;$('hp').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives);$('best').textContent='Best: '+best}
 function cfg(){size=lvl<=3?3:lvl<=7?4:5;return Math.min(2+lvl,Math.floor(size*size*0.6))}
-function build(){const g=$('grid');g.innerHTML='';g.style.gridTemplateColumns='repeat('+size+',1fr)';
- for(let i=0;i<size*size;i++){const b=document.createElement('button');b.className='t';b.setAttribute('aria-label','tile '+(i+1));b.onpointerdown=e=>{e.preventDefault();tap(i,b)};g.appendChild(b)}}
+function build(){
+ const g=$('grid');g.innerHTML='';g.style.gridTemplateColumns='repeat('+size+',1fr)';g.style.gridTemplateRows='repeat('+size+',1fr)';
+ for(let i=0;i<size*size;i++){
+  const b=document.createElement('button');b.className='t';b.setAttribute('aria-label','Tile '+(i+1));
+  let handled=false;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();handled=true;tap(i,b)});
+  b.addEventListener('click',()=>{if(handled){handled=false;return}tap(i,b)});
+  g.appendChild(b);
+ }
+}
 async function round(){
  const my=++tok,n=cfg();phase='wait';build();found=new Set();target=new Set();
  while(target.size<n)target.add(Math.floor(Math.random()*size*size));
- hud();msg('Dhyan se dekho… 👀');
+ hud();msg('Watch carefully… 👀');
  if(!await wait(700,my))return;
  const tiles=[...$('grid').children];
  target.forEach(i=>tiles[i].classList.add('on'));
  if(!await wait(Math.max(650,1500-lvl*45),my))return;
  tiles.forEach(t=>t.classList.remove('on'));
- phase='input';msg('Ab tap karo! 0/'+n,'Jo tiles chamke the, wahi dabao')}
+ phase='input';msg('Your turn! 0/'+n,'Tap the tiles that lit up');
+}
 async function tap(i,b){
  if(phase!=='input')return;
  const my=tok;
- if(target.has(i)){if(found.has(i))return;found.add(i);b.classList.add('good');
-  msg('Sahi! '+found.size+'/'+target.size,'Jo tiles chamke the, wahi dabao');
-  if(found.size===target.size){phase='wait';msg('Shabaash! 🎉');lvl++;if(lvl-1>best){best=lvl-1;try{localStorage.setItem('yaadBest',best)}catch(e){}}hud();if(await wait(900,my))round()}}
- else{phase='wait';lives--;b.classList.add('bad');
+ if(target.has(i)){
+  if(found.has(i))return;found.add(i);b.classList.add('good');
+  msg('Nice! '+found.size+'/'+target.size,'Tap the tiles that lit up');
+  if(found.size===target.size){
+   phase='wait';msg('Awesome! 🎉');lvl++;
+   if(lvl-1>best){best=lvl-1;try{localStorage.setItem('yaadBest',best)}catch(e){}}
+   hud();if(await wait(900,my))round();
+  }
+ }else{
+  phase='wait';lives--;b.classList.add('bad');
   const tiles=[...$('grid').children];target.forEach(k=>{if(!found.has(k))tiles[k].classList.add('rev')});hud();
-  if(lives<=0){over()}else{msg('Galat! ❤️ kam hua','Sahi tiles upar dikhaye. Wahi level phir se…');if(await wait(1800,my))round()}}}
-function over(){const d=lvl-1;msg('Game over 😵','Aap Level '+d+' tak pahunche · Best: '+best);$('go').textContent='Dobara khelo';$('go').style.display='inline-block'}
+  if(lives<=0){over()}
+  else{msg('Oops! Lost a life','Correct tiles highlighted above. Retrying…');if(await wait(1800,my))round()}
+ }
+}
+function over(){
+ const d=lvl-1;msg('Game Over 😵','Reached Level '+d+' · Best: '+best);
+ $('go').textContent='Play Again';$('go').style.display='inline-block';
+}
 function start(){$('go').style.display='none';lvl=1;lives=3;round()}
 $('go').onclick=start;
-lvl=1;lives=3;size=3;build();hud();msg('Yaad Rakho 🧠','Tiles chamkenge – yaad karo aur wahi dabao');
+lvl=1;lives=3;size=3;build();hud();msg('Memory Flash 🧠','Remember the glowing tiles and tap them back');
 </script>
 </body>
 </html>

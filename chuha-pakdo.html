@@ -1,72 +1,112 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Chuha Pakdo – 30 Second Challenge</title>
+<meta name="color-scheme" content="light dark">
+<title>Catch the Mouse – 30s Reflex Challenge</title>
 <style>
-:root{--bg:#f1ede4;--hole:#d8cfbd;--card:#fff;--fg:#2a2218;--mute:#8a7e6c;--acc:#e8702a;--bad:#e5484d;--bw:min(92vw,46vh,420px);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f1ede4;--hole:#d8cfbd;--card:#fff;--fg:#2a2218;--mute:#8a7e6c;--acc:#e8702a;--bad:#e5484d;--bw:min(92vw,46dvh,420px);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17130e;--hole:#2c251a;--card:#241e15;--fg:#f6eee0;--mute:#a39784;--acc:#ff9150;--bad:#f2686d;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#17130e;--hole:#2c251a;--card:#241e15;--fg:#f6eee0;--mute:#a39784;--acc:#ff9150;--bad:#f2686d;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
 #app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px}
 #hdr{display:flex;justify-content:space-between;align-items:flex-end;width:var(--bw);font-weight:800}
 #hdr div{text-align:center;font-size:30px;line-height:1}
 #hdr small{display:block;font-size:12px;font-weight:600;color:var(--mute);margin-top:2px}
 #bar{width:var(--bw);height:8px;border-radius:4px;background:var(--hole);overflow:hidden}
 #bar i{display:block;height:100%;width:100%;background:var(--acc);transition:width .1s linear}
-#board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:var(--bw);aspect-ratio:1}
-.h{border:none;border-radius:50%;background:var(--hole);font-size:calc(var(--bw)/3*.55);padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;overflow:hidden}
+#board{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;width:var(--bw);aspect-ratio:1}
+.h{border:none;border-radius:50%;background:var(--hole);font-size:calc(var(--bw)/3*.52);padding:0;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;cursor:pointer;line-height:1;overflow:hidden}
+.h:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .h span{display:block;transform:translateY(120%);transition:transform .12s}
 .h.up span{transform:none}
 .h.hit{animation:hit .25s}
 .h.bad{background:var(--bad)}
 @keyframes hit{50%{transform:scale(.88)}}
-#msg{min-height:44px;text-align:center;font-size:15px;font-weight:700;width:var(--bw)}
+#msg{min-height:44px;text-align:center;font-size:15px;font-weight:700;width:var(--bw);text-wrap:balance}
 #msg small{display:block;font-weight:400;color:var(--mute);font-size:13px}
 #go{border:none;background:var(--acc);color:#fff;font:inherit;font-weight:700;padding:12px 32px;border-radius:14px;min-height:46px;cursor:pointer}
 </style>
 </head>
 <body>
 <div id="app">
- <div id="hdr"><div><span id="tm">30</span><small>second</small></div><div><span id="sc">0</span><small id="bs"></small></div><div><span id="cb">x1</span><small>combo</small></div></div>
+ <div id="hdr"><div><span id="tm">30</span><small>sec</small></div><div><span id="sc">0</span><small id="bs"></small></div><div><span id="cb">x1</span><small>combo</small></div></div>
  <div id="bar"><i id="fill"></i></div>
- <div id="board"></div>
+ <div id="board" role="group" aria-label="Hole grid"></div>
  <div id="msg"></div>
- <button id="go">Shuru karo</button>
+ <button id="go">Start Game</button>
 </div>
 <script>
 const $=id=>document.getElementById(id);
 const T=[{e:'🐭',p:10,w:68},{e:'🐶',p:-15,w:22},{e:'🐴',p:50,w:10}];
-let holes,score,time,combo,streak,run=false,el=0,sp=0,best=0,tick;
+let holes=Array(9).fill(null),score=0,time=30,combo=1,streak=0,run=false,el=0,sp=0,best=0,tick=null,lastNow=0;
 try{best=+localStorage.getItem('chuhaBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
 const cells=[];
 const b=$('board');
-for(let i=0;i<9;i++){const x=document.createElement('button');x.className='h';x.setAttribute('aria-label','hole');x.innerHTML='<span></span>';x.onpointerdown=e=>{e.preventDefault();hit(i)};b.appendChild(x);cells.push(x)}
+for(let i=0;i<9;i++){
+ const x=document.createElement('button');x.className='h';x.setAttribute('aria-label','Hole '+(i+1));
+ x.innerHTML='<span aria-hidden="true"></span>';
+ let handled=false;
+ x.addEventListener('pointerdown',e=>{e.preventDefault();handled=true;hit(i)});
+ x.addEventListener('click',()=>{if(handled){handled=false;return}hit(i)});
+ b.appendChild(x);cells.push(x);
+}
 function msg(a,s){$('msg').innerHTML=a+(s?'<small>'+s+'</small>':'')}
-function hud(){$('tm').textContent=Math.ceil(time);$('sc').textContent=score;$('bs').textContent='Best '+best;$('cb').textContent='x'+combo;$('fill').style.width=Math.max(0,time/30*100)+'%'}
+function hud(){
+ $('tm').textContent=Math.ceil(time);$('sc').textContent=score;$('bs').textContent='Best '+best;
+ $('cb').textContent='x'+combo;$('fill').style.width=Math.max(0,time/30*100)+'%';
+}
 function show(i,on,e){const c=cells[i];c.classList.toggle('up',on);if(e)c.firstChild.textContent=e}
 function hit(i){
  if(!run)return;const h=holes[i];if(!h)return;
  const t=T[h.t];holes[i]=null;show(i,false);
  const c=cells[i];c.classList.remove('hit','bad');void c.offsetWidth;c.classList.add('hit');
- if(t.p>0){streak++;combo=Math.min(5,1+Math.floor(streak/3));score+=t.p*combo;if(h.t===2)msg('Golden Ghoda! +'+t.p*combo+' 🐴')}
- else{score=Math.max(0,score+t.p);time=Math.max(0,time-2);streak=0;combo=1;c.classList.add('bad');setTimeout(()=>c.classList.remove('bad'),300);msg('Kutta mat dabao! 🐶','-15 points, -2 second');try{navigator.vibrate&&navigator.vibrate(40)}catch(x){}}
- hud()}
+ if(t.p>0){
+  streak++;combo=Math.min(5,1+Math.floor(streak/3));score+=t.p*combo;
+  if(h.t===2)msg('Golden Horse! +'+t.p*combo+' 🐴');
+ }else{
+  score=Math.max(0,score+t.p);time=Math.max(0,time-2);streak=0;combo=1;
+  c.classList.add('bad');setTimeout(()=>c.classList.remove('bad'),300);
+  msg('Avoid the Dog! 🐶','-15 points, -2 seconds');
+  try{navigator.vibrate&&navigator.vibrate(40)}catch(x){}
+ }
+ hud();
+}
 function pick(){let r=Math.random()*100;for(let k=0;k<3;k++){r-=T[k].w;if(r<0)return k}return 0}
 function step(){
- const dt=.1;el+=dt;time-=dt;sp-=dt*1000;
+ const now=Date.now(),dt=Math.min((now-lastNow)/1000,0.5);lastNow=now;
+ el+=dt;time-=dt;sp-=dt*1000;
  const life=Math.max(650,1400-el*22),gap=Math.max(330,820-el*14);
- holes.forEach((h,i)=>{if(h&&Date.now()>h.until){holes[i]=null;show(i,false);if(h.t!==1){streak=0;combo=1}}});
- if(sp<=0){const free=holes.map((h,i)=>h?-1:i).filter(i=>i>=0);if(free.length){const i=free[Math.floor(Math.random()*free.length)],t=pick();holes[i]={t,until:Date.now()+life};show(i,true,T[t].e)}sp=gap}
- hud();if(time<=0)end()}
-function end(){run=false;clearInterval(tick);holes.forEach((h,i)=>show(i,false));
+ holes.forEach((h,i)=>{if(h&&now>h.until){holes[i]=null;show(i,false);if(h.t!==1){streak=0;combo=1}}});
+ if(sp<=0){
+  const free=holes.map((h,i)=>h?-1:i).filter(i=>i>=0);
+  if(free.length){
+   const i=free[Math.floor(Math.random()*free.length)],t=pick();
+   holes[i]={t,until:now+life};show(i,true,T[t].e);
+  }
+  sp=gap;
+ }
+ hud();if(time<=0)end();
+}
+function end(){
+ run=false;clearInterval(tick);holes.forEach((h,i)=>{holes[i]=null;show(i,false)});
  const nb=score>best;if(nb){best=score;try{localStorage.setItem('chuhaBest',best)}catch(e){}}
- hud();msg(nb?'🏆 Naya record: '+score:'Time up! Score: '+score,'Best: '+best);$('go').textContent='Dobara khelo';$('go').style.display='inline-block'}
-function start(){holes=Array(9).fill(null);score=0;time=30;combo=1;streak=0;el=0;sp=0;run=true;$('go').style.display='none';msg('Chuhe 🐭 dabao!','Kutta 🐶 se bacho · Golden Ghoda 🐴 = 50 points');hud();tick=setInterval(step,100)}
+ hud();msg(nb?'🏆 New record: '+score:'Time up! Score: '+score,'Best: '+best);
+ $('go').textContent='Play Again';$('go').style.display='inline-block';
+}
+function start(){
+ holes=Array(9).fill(null);score=0;time=30;combo=1;streak=0;el=0;sp=0;run=true;lastNow=Date.now();
+ $('go').style.display='none';
+ msg('Tap the Mouse 🐭!','Skip the Dog 🐶 · Golden Horse 🐴 = 50 pts');
+ hud();tick=setInterval(step,80);
+}
 $('go').onclick=start;
-holes=Array(9).fill(null);time=30;score=0;combo=1;hud();msg('Chuha Pakdo 🐭','30 second mein jitne chuhe pakad sako!');
+hud();msg('Catch the Mouse 🐭','Catch as many mice as you can in 30 seconds!');
 </script>
 </body>
 </html>

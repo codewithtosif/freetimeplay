@@ -1,50 +1,268 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Free Time Play</title>
+<meta name="color-scheme" content="light dark">
+<title>Free Time Play – 20 Offline Games</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="theme-color" content="#ff7a45">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#f4f1ec;--card:#fff;--fg:#1f1b2e;--mute:#8a8497;--line:#e4ddd0;--acc:#ff7a45;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#14121c;--card:#242038;--fg:#f2effb;--mute:#a09ab8;--line:#352f4d;--acc:#ff9466;color-scheme:dark}}
+:root{
+ --bg:#f4f1ec;--card:#fff;--chip:#ebe5dc;--fg:#1f1b2e;--mute:#6f6880;--line:#e4ddd0;
+ --acc:#ff6b35;--acc-fg:#fff;--badge:#fff1ea;--badge-fg:#c2410c;
+ color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){
+  --bg:#12101a;--card:#1f1b2e;--chip:#29243d;--fg:#f3f0fa;--mute:#a39cb8;--line:#322c4a;
+  --acc:#ff8b5e;--acc-fg:#1a100c;--badge:#36231c;--badge-fg:#ffb394;
+  color-scheme:dark;
+ }
+}
+:root[data-theme="dark"]{
+ --bg:#12101a;--card:#1f1b2e;--chip:#29243d;--fg:#f3f0fa;--mute:#a39cb8;--line:#322c4a;
+ --acc:#ff8b5e;--acc-fg:#1a100c;--badge:#36231c;--badge-fg:#ffb394;
+ color-scheme:dark;
+}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-#menu{height:100%;overflow-y:auto;max-width:520px;margin:0 auto;padding:18px 14px 24px}
-h1{margin:6px 0 2px;font-size:28px}
-.s{color:var(--mute);margin:0 0 16px;font-size:14px}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.c{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;min-height:130px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--fg);font:inherit;cursor:pointer;text-align:center}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:break-word}
+body{
+ display:flex;flex-direction:column;
+ padding-top:env(safe-area-inset-top,0px);
+ padding-bottom:env(safe-area-inset-bottom,0px);
+ padding-left:env(safe-area-inset-left,0px);
+ padding-right:env(safe-area-inset-right,0px);
+}
+body.has-ad-banner #menu{padding-bottom:84px}
+#menu{
+ flex:1;overflow-y:auto;width:100%;max-width:860px;margin:0 auto;
+ padding:18px 14px 28px;container:games / inline-size;
+ scroll-padding-top:16px;
+}
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{margin:0;font-size:clamp(1.5rem,1.1rem + 1.8vw,2rem);line-height:1.15;text-wrap:balance}
+.sub{color:var(--mute);margin:4px 0 0;font-size:0.92rem;text-wrap:pretty}
+.hdr-actions{display:flex;gap:8px;align-items:center}
+.ibtn{
+ border:1px solid var(--line);background:var(--card);color:var(--fg);
+ font:inherit;font-size:0.85rem;font-weight:700;padding:8px 12px;
+ border-radius:12px;min-height:44px;min-width:44px;cursor:pointer;
+ display:inline-flex;align-items:center;gap:6px;
+}
+.ibtn:hover{border-color:var(--acc)}
+.ibtn.acc{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}
+.controls{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+#search{
+ width:100%;border:1px solid var(--line);background:var(--card);color:var(--fg);
+ font:inherit;font-size:0.95rem;padding:11px 14px;border-radius:14px;min-height:44px;
+}
+#search:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;flex-wrap:wrap}
+.cat{
+ border:1px solid var(--line);background:var(--chip);color:var(--fg);
+ font:inherit;font-size:0.82rem;font-weight:700;padding:8px 13px;
+ border-radius:999px;min-height:38px;cursor:pointer;white-space:nowrap;
+}
+@media (pointer:coarse){.cat{min-height:44px}}
+.cat[aria-pressed="true"]{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@container games (inline-size > 34rem){.g{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container games (inline-size > 48rem){.g{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.c{
+ display:flex;flex-direction:column;align-items:center;gap:5px;
+ padding:16px 10px 14px;min-height:142px;
+ border:1px solid var(--line);border-radius:18px;
+ background:var(--card);color:var(--fg);font:inherit;
+ cursor:pointer;text-align:center;position:relative;
+ transition:transform .08s,border-color .12s;
+}
+.c:hover{border-color:var(--acc)}
 .c:active{transform:scale(.97);border-color:var(--acc)}
-.c .e{font-size:42px}
-.c b{font-size:15px}
-.c small{color:var(--mute);font-size:12px}
-#play{display:none;height:100%;flex-direction:column}
-#bar{display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-bottom:1px solid var(--line);background:var(--card)}
-#bk{border:none;background:var(--acc);color:#fff;font:inherit;font-weight:700;padding:8px 14px;border-radius:10px;min-height:36px;cursor:pointer}
-#tt{font-weight:700}
+.c:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.c .e{font-size:40px;line-height:1.1}
+.c b{font-size:0.95rem;text-wrap:balance}
+.c small{color:var(--mute);font-size:0.78rem;text-wrap:pretty}
+.meta{margin-top:auto;padding-top:4px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tag{font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+.best{font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--badge);color:var(--badge-fg)}
+#empty{display:none;text-align:center;color:var(--mute);padding:32px 12px;font-weight:600}
+#play{display:none;flex:1;height:100%;flex-direction:column}
+#bar{
+ display:flex;align-items:center;gap:8px;min-height:52px;
+ padding:6px 10px;border-bottom:1px solid var(--line);background:var(--card);
+}
+#bk,#rst{
+ border:none;background:var(--acc);color:var(--acc-fg);font:inherit;font-weight:700;
+ padding:8px 13px;border-radius:10px;min-height:40px;cursor:pointer;white-space:nowrap;
+}
+#rst{background:var(--chip);color:var(--fg);border:1px solid var(--line);margin-left:auto}
+#tt{font-weight:800;font-size:0.98rem;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 iframe{flex:1;width:100%;border:0;background:var(--bg)}
 </style>
 </head>
 <body>
-<div id="menu">
- <h1>🎮 Free Time Play</h1>
- <p class="s">8 games, ek hi app. Koi bhi chuno aur khelo!</p>
+<main id="menu">
+ <header>
+  <div>
+   <h1>🎮 Free Time Play</h1>
+   <p class="sub">20 offline games in one bundle. Pick a game and play!</p>
+  </div>
+  <div class="hdr-actions">
+   <button class="ibtn" id="themeBtn" aria-label="Toggle color theme" title="Toggle theme">🌗</button>
+   <button class="ibtn acc" id="randBtn">🎲 Surprise Me</button>
+  </div>
+ </header>
+ <div class="controls">
+  <input id="search" type="search" placeholder="Search 20 games…" aria-label="Search games">
+  <nav id="cats" aria-label="Game categories"></nav>
+ </div>
  <div class="g" id="g"></div>
-</div>
-<div id="play"><div id="bar"><button id="bk">← Menu</button><span id="tt"></span></div><iframe id="fr" title="game"></iframe></div>
+ <div id="empty">No games match your search.</div>
+ <footer style="text-align:center;margin-top:20px;font-size:0.78rem;color:var(--mute)">
+  <a href="privacy-policy.html" style="color:inherit;text-decoration:underline">Privacy Policy</a>
+ </footer>
+</main>
+<section id="play" aria-label="Active game">
+ <div id="bar">
+  <button id="bk" aria-label="Back to menu">← Menu</button>
+  <span id="tt"></span>
+  <button id="rst" aria-label="Restart game">↻ Restart</button>
+ </div>
+ <iframe id="fr" title="Game frame"></iframe>
+</section>
 <script>
-const G=[['🧱','Stack Tower','Seedha block jamao','stack-game'],['🪐','Orbit Switch','Ring badlo, bacho','orbit-game'],['☕','Chai Tycoon','Tapri se empire','chai-tycoon'],['🧠','Yaad Rakho','Memory challenge','yaad-rakho'],['🏹','Arrow Escape','Tir nikalo puzzle','arrow-escape'],['🐴','Janwar Merge','Chuhe se Dragon','janwar-merge'],['🐎','Janwar Dash','Daud lagao','janwar-dash'],['🐭','Chuha Pakdo','30 second challenge','chuha-pakdo']];
+const GAMES=[
+ {icon:'🧱',name:'Stack Tower',desc:'Stack moving blocks straight',file:'stack-game',cat:'Arcade',key:'stackBest',fmt:v=>'Best '+v},
+ {icon:'🪐',name:'Orbit Switch',desc:'Switch rings & dodge barriers',file:'orbit-game',cat:'Arcade',key:'orbitBest',fmt:v=>'Best '+v},
+ {icon:'🐍',name:'Classic Snake',desc:'Eat apples & grow longer',file:'snake-game',cat:'Arcade',key:'snakeBest',fmt:v=>'Best '+v},
+ {icon:'💥',name:'Brick Breaker',desc:'Bounce ball & smash bricks',file:'brick-breaker',cat:'Arcade',key:'brickBest',fmt:v=>'Best '+v},
+ {icon:'🐦',name:'Sky Hop',desc:'Tap to glide between pipes',file:'flappy-sky',cat:'Arcade',key:'skyHopBest',fmt:v=>'Best '+v},
+ {icon:'🐎',name:'Animal Dash',desc:'Double-jump & grab stars',file:'janwar-dash',cat:'Arcade',key:'dashBest',fmt:v=>'Best '+v},
+ {icon:'🏹',name:'Arrow Escape',desc:'Launch arrows off the grid',file:'arrow-escape',cat:'Puzzle',key:'arrowBest',fmt:v=>'Lvl '+v},
+ {icon:'🐴',name:'Animal Merge',desc:'Merge 3 from Mouse to Dragon',file:'janwar-merge',cat:'Puzzle',key:'janwarBest',fmt:v=>'Best '+v},
+ {icon:'🔢',name:'2048',desc:'Slide & merge matching tiles',file:'game-2048',cat:'Puzzle',key:'best2048',fmt:v=>'Best '+v},
+ {icon:'🧩',name:'15 Puzzle',desc:'Slide numbers into order',file:'sliding-puzzle',cat:'Puzzle',key:'puzzle15Best',fmt:v=>v+' moves'},
+ {icon:'🧠',name:'Memory Flash',desc:'Repeat glowing tile patterns',file:'yaad-rakho',cat:'Brain',key:'yaadBest',fmt:v=>'Lvl '+v},
+ {icon:'🃏',name:'Card Match',desc:'Flip cards to find all pairs',file:'card-match',cat:'Brain',key:'cardMatchBest',fmt:v=>v+' moves'},
+ {icon:'🎵',name:'Tone Sequence',desc:'Watch & repeat color tones',file:'simon-says',cat:'Brain',key:'simonBest',fmt:v=>'Round '+v},
+ {icon:'➕',name:'Quick Math',desc:'60-second arithmetic blitz',file:'quick-math',cat:'Brain',key:'mathBest',fmt:v=>'Best '+v},
+ {icon:'⭕',name:'Tic Tac Toe',desc:'vs Smart AI or 2 Players',file:'tic-tac-toe',cat:'Board',key:'tttBest',fmt:v=>v+' wins'},
+ {icon:'🔴',name:'Four in a Row',desc:'Connect 4 vs AI or friend',file:'connect-four',cat:'Board',key:'c4Best',fmt:v=>v+' wins'},
+ {icon:'💣',name:'Minesweeper',desc:'Clear the field safely',file:'minesweeper',cat:'Board',key:'mineBest',fmt:v=>v+'s'},
+ {icon:'🐭',name:'Catch the Mouse',desc:'30-second whack challenge',file:'chuha-pakdo',cat:'Reflex',key:'chuhaBest',fmt:v=>'Best '+v},
+ {icon:'🎯',name:'Color Catch',desc:'Spin the ring to match orbs',file:'color-catch',cat:'Reflex',key:'colorCatchBest',fmt:v=>'Best '+v},
+ {icon:'⚡',name:'Reflex Test',desc:'Measure reaction speed in ms',file:'reaction-tap',cat:'Reflex',key:'reflexBest',fmt:v=>v+' ms'}
+];
+const CATS=['All','Arcade','Puzzle','Brain','Board','Reflex'];
 const $=id=>document.getElementById(id);
-$('g').innerHTML=G.map((x,i)=>'<button class="c" data-i="'+i+'"><span class="e">'+x[0]+'</span><b>'+x[1]+'</b><small>'+x[2]+'</small></button>').join('');
-function open(i){$('tt').textContent=G[i][0]+' '+G[i][1];$('fr').src=G[i][3]+'.html';$('menu').style.display='none';$('play').style.display='flex'}
-function close(){$('fr').src='about:blank';$('play').style.display='none';$('menu').style.display='block'}
-document.querySelectorAll('.c').forEach(b=>b.onclick=()=>open(+b.dataset.i));
-$('bk').onclick=close;
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let activeCat='All',query='',currentGame=null;
+const THEME_CYCLE=['system','light','dark'];
+const THEME_ICON={system:'🌗',light:'☀️',dark:'🌙'};
+let theme='system';
+try{const saved=localStorage.getItem('ftpTheme');if(THEME_CYCLE.includes(saved))theme=saved}catch(e){}
+
+function applyTheme(t){
+ theme=t;
+ if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;
+ else delete document.documentElement.dataset.theme;
+ $('themeBtn').textContent=THEME_ICON[t];
+ $('themeBtn').setAttribute('aria-label','Theme: '+t+'. Click to switch.');
+ try{localStorage.setItem('ftpTheme',t)}catch(e){}
+ try{$('fr').contentWindow&&$('fr').contentWindow.postMessage({type:'ftp-theme',theme:t},'*')}catch(e){}
+}
+$('themeBtn').onclick=()=>{
+ const next=THEME_CYCLE[(THEME_CYCLE.indexOf(theme)+1)%THEME_CYCLE.length];
+ applyTheme(next);
+};
+
+function readBest(g){
+ try{const v=localStorage.getItem(g.key);if(v&&+v>0)return g.fmt(v)}catch(e){}
+ return '';
+}
+
+function renderCats(){
+ $('cats').innerHTML=CATS.map(c=>{
+  const cnt=c==='All'?GAMES.length:GAMES.filter(g=>g.cat===c).length;
+  return '<button class="cat" data-c="'+c+'" aria-pressed="'+(c===activeCat)+'">'+c+' ('+cnt+')</button>';
+ }).join('');
+ $('cats').querySelectorAll('.cat').forEach(b=>b.onclick=()=>{
+  activeCat=b.dataset.c;renderCats();renderGrid();
+ });
+}
+
+function renderGrid(){
+ const q=query.trim().toLowerCase();
+ const list=GAMES.map((g,i)=>({g,i})).filter(({g})=>{
+  const okCat=activeCat==='All'||g.cat===activeCat;
+  const okQ=!q||g.name.toLowerCase().includes(q)||g.desc.toLowerCase().includes(q)||g.cat.toLowerCase().includes(q);
+  return okCat&&okQ;
+ });
+ $('empty').style.display=list.length?'none':'block';
+ $('g').innerHTML=list.map(({g,i})=>{
+  const best=readBest(g);
+  return '<button class="c" data-i="'+i+'">'+
+   '<span class="e" aria-hidden="true">'+g.icon+'</span>'+
+   '<b>'+g.name+'</b>'+
+   '<small>'+g.desc+'</small>'+
+   '<span class="meta"><span class="tag">'+g.cat+'</span>'+(best?'<span class="best">'+best+'</span>':'')+'</span>'+
+  '</button>';
+ }).join('');
+ $('g').querySelectorAll('.c').forEach(b=>b.onclick=()=>openGame(+b.dataset.i,true));
+}
+
+function gameUrl(g){
+ return g.file+'.html'+(theme==='light'||theme==='dark'?'?theme='+theme:'');
+}
+
+let pushedHist=false;
+function openGame(i,pushHist){
+ const g=GAMES[i];if(!g)return;
+ currentGame=i;
+ $('tt').textContent=g.icon+' '+g.name;
+ $('fr').src=gameUrl(g);
+ $('menu').style.display='none';
+ $('play').style.display='flex';
+ window.FTPAds&&window.FTPAds.onOpenGame();
+ if(pushHist){pushedHist=true;try{history.pushState({game:i},'','#'+g.file)}catch(e){}}
+}
+
+function closeGame(fromPop){
+ if(currentGame===null)return;
+ currentGame=null;
+ $('fr').src='about:blank';
+ $('play').style.display='none';
+ $('menu').style.display='block';
+ renderGrid();
+ if(!fromPop&&location.hash){
+  if(pushedHist){pushedHist=false;try{history.back()}catch(e){}}
+  else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+ }else{pushedHist=false}
+ window.FTPAds&&window.FTPAds.onReturnToMenu();
+}
+
+$('bk').onclick=()=>closeGame(false);
+$('rst').onclick=()=>{if(currentGame!==null)$('fr').src=gameUrl(GAMES[currentGame])};
+$('randBtn').onclick=()=>openGame(Math.floor(Math.random()*GAMES.length),true);
+$('search').addEventListener('input',e=>{query=e.target.value;renderGrid()});
+addEventListener('popstate',e=>{
+ if(e.state&&typeof e.state.game==='number')openGame(e.state.game,false);
+ else if(currentGame!==null)closeGame(true);
+});
+
+applyTheme(theme);
+renderCats();
+renderGrid();
+if(location.hash){
+ const slug=location.hash.slice(1),idx=GAMES.findIndex(g=>g.file===slug);
+ if(idx>=0)openGame(idx,false);
+}
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
 </script>
+<script src="ads.js"></script>
 </body>
 </html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Brick Breaker – Arcade Classic</title>
+<style>
+:root{--bg:#f4f1ec;--fg:#1f1b2e;--mute:#7a7585;--acc:#ff7a45;--pad:#2c2540;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12101a;--fg:#f3f0fa;--mute:#9a94b0;--acc:#ff9466;--pad:#f2effb;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12101a;--fg:#f3f0fa;--mute:#9a94b0;--acc:#ff9466;--pad:#f2effb;color-scheme:dark}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 12px);left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:18px;pointer-events:none}
+#hud small{font-size:12px;color:var(--mute);font-weight:600;display:block}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 14%);text-align:center;font-weight:700;font-size:20px;pointer-events:none;text-wrap:balance}
+#msg small{display:block;font-size:14px;color:var(--mute);font-weight:400;margin-top:6px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Brick Breaker game canvas"></canvas>
+<div id="hud"><div><span id="sc">0</span><small id="bs">Best: 0</small></div><div id="lv">Lvl 1</div><div id="hp">❤️❤️❤️</div></div>
+<div id="msg"></div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
+let W=360,H=640,dpr=1,bg='#12101a',padC='#fff',acc='#ff7a45';
+let pad={x:140,w:96,h:12},ball={x:180,y:400,vx:0,vy:0,r:8},bricks=[];
+let score=0,best=0,lvl=1,lives=3,state='idle',last=0,keys={l:0,r:0};
+const COLS=['#ff595e','#ff924c','#ffca3a','#52b788','#4ea8de','#9b5de5'];
+try{best=+localStorage.getItem('brickBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme'){applyTheme(e.data.theme);setTimeout(rs,20)}});
+function rs(){
+ dpr=window.devicePixelRatio||1;W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;
+ cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ pad.w=Math.max(76,Math.min(126,W*0.24));
+ pad.x=Math.max(0,Math.min(W-pad.w,pad.x));
+ const cs=getComputedStyle(document.documentElement);
+ bg=cs.getPropertyValue('--bg').trim()||'#12101a';
+ padC=cs.getPropertyValue('--pad').trim()||'#fff';
+ acc=cs.getPropertyValue('--acc').trim()||'#ff7a45';
+}
+addEventListener('resize',rs);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(rs,50));
+function buildBricks(){
+ bricks=[];const rows=Math.min(4+lvl,7),cols=Math.max(5,Math.min(8,Math.floor(W/62)));
+ const gap=6,top=Math.max(74,H*0.13),bw=(W-gap*(cols+1))/cols,bh=Math.max(18,Math.min(26,H*0.036));
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+  const hp=lvl>=2&&r===0?2:1;
+  bricks.push({x:gap+c*(bw+gap),y:top+r*(bh+gap),w:bw,h:bh,hp,col:COLS[r%COLS.length]});
+ }
+}
+function resetBall(){
+ ball.x=pad.x+pad.w/2;ball.y=H-64-ball.r;
+ const sp=Math.min(500,320+lvl*28);
+ ball.vx=(Math.random()<.5?-1:1)*sp*0.58;ball.vy=-sp*0.82;
+}
+function hud(){$('sc').textContent=score;$('bs').textContent='Best: '+best;$('lv').textContent='Lvl '+lvl;$('hp').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives)}
+function startGame(){score=0;lvl=1;lives=3;pad.x=(W-pad.w)/2;buildBricks();resetBall();state='play';$('msg').innerHTML='';hud()}
+function launch(){
+ if(state==='idle'||state==='over'){startGame();return}
+ if(state==='serve'){state='play';$('msg').innerHTML='';resetBall()}
+}
+function movePadTo(cx){pad.x=Math.max(0,Math.min(W-pad.w,cx-pad.w/2))}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();movePadTo(e.clientX);if(state!=='play')launch()});
+cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')movePadTo(e.clientX)});
+addEventListener('keydown',e=>{
+ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.l=1;
+ if(e.code==='ArrowRight'||e.code==='KeyD')keys.r=1;
+ if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&state!=='play'){e.preventDefault();launch()}
+});
+addEventListener('keyup',e=>{
+ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.l=0;
+ if(e.code==='ArrowRight'||e.code==='KeyD')keys.r=0;
+});
+function frame(t){
+ const dt=last?Math.min((t-last)/1000,0.03):1/60;last=t;
+ if(keys.l)pad.x=Math.max(0,pad.x-480*dt);
+ if(keys.r)pad.x=Math.min(W-pad.w,pad.x+480*dt);
+ const py=H-58;
+ if(state==='serve'||state==='idle'){ball.x=pad.x+pad.w/2;ball.y=py-ball.r-2}
+ if(state==='play'){
+  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+  if(ball.x<ball.r){ball.x=ball.r;ball.vx=Math.abs(ball.vx)}
+  if(ball.x>W-ball.r){ball.x=W-ball.r;ball.vx=-Math.abs(ball.vx)}
+  if(ball.y<ball.r){ball.y=ball.r;ball.vy=Math.abs(ball.vy)}
+  if(ball.vy>0&&ball.y+ball.r>=py&&ball.y-ball.r<=py+pad.h&&ball.x>=pad.x-ball.r&&ball.x<=pad.x+pad.w+ball.r){
+   const rel=(ball.x-(pad.x+pad.w/2))/(pad.w/2);
+   const sp=Math.min(620,Math.hypot(ball.vx,ball.vy)*1.015);
+   const ang=rel*1.05;
+   ball.vx=Math.sin(ang)*sp;ball.vy=-Math.cos(ang)*sp;
+   ball.y=py-ball.r-1;
+  }
+  for(const b of bricks){
+   if(b.hp<=0)continue;
+   if(ball.x+ball.r>b.x&&ball.x-ball.r<b.x+b.w&&ball.y+ball.r>b.y&&ball.y-ball.r<b.y+b.h){
+    const ox=Math.min(ball.x+ball.r-b.x,b.x+b.w-(ball.x-ball.r));
+    const oy=Math.min(ball.y+ball.r-b.y,b.y+b.h-(ball.y-ball.r));
+    if(ox<oy)ball.vx=-ball.vx;else ball.vy=-ball.vy;
+    b.hp--;score+=b.hp===0?10:5;
+    if(score>best){best=score;try{localStorage.setItem('brickBest',best)}catch(e){}}
+    hud();break;
+   }
+  }
+  if(bricks.every(b=>b.hp<=0)){
+   lvl++;buildBricks();state='serve';resetBall();hud();
+   $('msg').innerHTML='Level '+lvl+'! 🎉<small>Tap to launch</small>';
+  }else if(ball.y>H+24){
+   lives--;hud();
+   if(lives<=0){
+    state='over';
+    $('msg').innerHTML='Game Over 😵<small>Score: '+score+' · Best: '+best+' · Tap to retry</small>';
+   }else{
+    state='serve';$('msg').innerHTML='Missed! Tap to launch';
+   }
+  }
+ }
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ for(const b of bricks){
+  if(b.hp<=0)continue;
+  ctx.fillStyle=b.col;ctx.globalAlpha=b.hp>1?1:0.9;
+  ctx.beginPath();if(ctx.roundRect)ctx.roundRect(b.x,b.y,b.w,b.h,5);else ctx.rect(b.x,b.y,b.w,b.h);ctx.fill();
+  if(b.hp>1){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
+  ctx.globalAlpha=1;
+ }
+ ctx.fillStyle=padC;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(pad.x,py,pad.w,pad.h,6);else ctx.rect(pad.x,py,pad.w,pad.h);ctx.fill();
+ ctx.fillStyle=acc;ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fill();
+ requestAnimationFrame(frame);
+}
+rs();pad.x=(W-pad.w)/2;buildBricks();hud();
+$('msg').innerHTML='Brick Breaker 💥<small>Drag or use ← → keys. Tap to start!</small>';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

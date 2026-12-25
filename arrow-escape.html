@@ -1,21 +1,23 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Arrow Escape – Tir Nikalo!</title>
+<meta name="color-scheme" content="light dark">
+<title>Arrow Escape – Clear the Board!</title>
 <style>
 :root{--bg:#f4f1ec;--tile:#fff;--fg:#1f1b2e;--mute:#8a8497;--dot:#d9d3c8;--acc:#ff7a45;--bad:#e5484d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14121c;--tile:#2a2639;--fg:#f2effb;--mute:#9a94b3;--dot:#2d2940;--acc:#ff9466;--bad:#f2686d;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#14121c;--tile:#2a2639;--fg:#f2effb;--mute:#9a94b3;--dot:#2d2940;--acc:#ff9466;--bad:#f2686d;color-scheme:dark}
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
 #app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:12px}
-#hdr{display:flex;justify-content:space-between;align-items:center;width:min(92vw,56vh,440px);font-weight:700;font-size:17px}
-#hint{border:1px solid var(--dot);background:var(--tile);color:var(--fg);font:inherit;font-size:14px;padding:8px 14px;border-radius:12px;min-height:40px;cursor:pointer}
-#board{display:grid;gap:6px;width:min(92vw,56vh,440px);aspect-ratio:1;position:relative}
+#hdr{display:flex;justify-content:space-between;align-items:center;width:min(92vw,54dvh,440px);font-weight:700;font-size:17px}
+#hint{border:1px solid var(--dot);background:var(--tile);color:var(--fg);font:inherit;font-size:14px;padding:8px 14px;border-radius:12px;min-height:44px;cursor:pointer}
+#board{display:grid;gap:6px;width:min(92vw,54dvh,440px);aspect-ratio:1;position:relative}
 .d{border-radius:50%;width:6px;height:6px;background:var(--dot);place-self:center}
 .a{border:none;border-radius:12px;background:var(--tile);color:var(--fg);padding:14%;cursor:pointer;z-index:2;box-shadow:0 2px 0 var(--dot);transition:transform .5s cubic-bezier(.5,0,.9,.6),opacity .5s}
+.a:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
 .a svg{width:100%;height:100%;display:block}
 .a.fly{opacity:0;pointer-events:none}
 .a.bump{animation:bump .35s}
@@ -23,7 +25,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 .a.hint{outline:3px solid var(--acc);outline-offset:-3px;animation:pl .7s 3}
 @keyframes bump{40%{transform:translate(calc(var(--dx)*9px),calc(var(--dy)*9px))}}
 @keyframes pl{50%{transform:scale(1.1)}}
-#msg{min-height:52px;text-align:center;font-size:17px;font-weight:700}
+#msg{min-height:52px;text-align:center;font-size:17px;font-weight:700;text-wrap:balance}
 #msg small{display:block;font-weight:400;font-size:14px;color:var(--mute);margin-top:4px}
 #go{display:none;border:none;background:var(--acc);color:#fff;font:inherit;font-weight:700;padding:12px 28px;border-radius:14px;min-height:46px;cursor:pointer}
 </style>
@@ -31,52 +33,83 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:
 <body>
 <div id="app">
  <div id="hdr"><span id="lv">Level 1</span><span id="hp">❤️❤️❤️</span><button id="hint">💡 Hint</button></div>
- <div id="board"></div>
+ <div id="board" role="group" aria-label="Arrow puzzle board"></div>
  <div id="msg"></div>
- <button id="go">Dobara try</button>
+ <button id="go">Try Again</button>
 </div>
 <script>
 const $=id=>document.getElementById(id);
 const D=[[-1,0],[0,1],[1,0],[0,-1]];
-const SVG='<svg viewBox="0 0 24 24"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="currentColor"/></svg>';
-let lvl=1,lives=3,n,grid,left,locked=false,best=0;
+const DN=['up','right','down','left'];
+const SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 9h-5v9H9v-9H4z" fill="currentColor"/></svg>';
+let lvl=1,lives=3,n=4,grid=[],left=0,locked=false,best=0,hintTimer=null,hintEl=null;
 try{best=+localStorage.getItem('arrowBest')||0}catch(e){}
-function blocker(r,c,d){let y=r+D[d][0],x=c+D[d][1];while(y>=0&&y<n&&x>=0&&x<n){if(grid[y][x])return grid[y][x];y+=D[d][0];x+=D[d][1]}return null}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
+function blocker(r,c,d){
+ let y=r+D[d][0],x=c+D[d][1];
+ while(y>=0&&y<n&&x>=0&&x<n){if(grid[y][x])return grid[y][x];y+=D[d][0];x+=D[d][1]}
+ return null;
+}
 function gen(){
  grid=Array.from({length:n},()=>Array(n).fill(null));
  const cells=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)cells.push([r,c]);
  cells.sort(()=>Math.random()-.5);
  const target=Math.floor(n*n*0.72);left=0;
- for(const [r,c] of cells){if(left>=target)break;
+ for(const [r,c] of cells){
+  if(left>=target)break;
   const ds=[0,1,2,3].sort(()=>Math.random()-.5);
-  for(const d of ds){if(!blocker(r,c,d)){grid[r][c]={r,c,d};left++;break}}}}
+  for(const d of ds){if(!blocker(r,c,d)){grid[r][c]={r,c,d};left++;break}}
+ }
+}
 function hud(){$('lv').textContent='Level '+lvl+(best?' · Best '+best:'');$('hp').textContent='❤️'.repeat(lives)+'🖤'.repeat(3-lives)}
 function msg(a,b){$('msg').innerHTML=a+(b?'<small>'+b+'</small>':'')}
 function build(){
+ clearTimeout(hintTimer);hintEl=null;
  n=Math.min(4+Math.floor((lvl-1)/2),9);lives=3;locked=false;gen();hud();$('go').style.display='none';
  const b=$('board');b.innerHTML='';b.style.gridTemplateColumns='repeat('+n+',1fr)';b.style.gridTemplateRows='repeat('+n+',1fr)';
  for(let i=0;i<n*n;i++){const d=document.createElement('div');d.className='d';b.appendChild(d)}
- for(const row of grid)for(const o of row)if(o){const e=document.createElement('button');e.className='a';e.setAttribute('aria-label','arrow');
+ for(const row of grid)for(const o of row)if(o){
+  const e=document.createElement('button');e.className='a';e.setAttribute('aria-label','Arrow pointing '+DN[o.d]);
   e.style.gridRow=o.r+1;e.style.gridColumn=o.c+1;e.innerHTML=SVG;e.firstChild.style.transform='rotate('+o.d*90+'deg)';
-  e.onpointerdown=ev=>{ev.preventDefault();tap(o)};o.el=e;b.appendChild(e)}
- msg('Arrow ko tap karo 👆','Raasta khaali ho to wo udd jaayega')}
+  let handled=false;
+  e.addEventListener('pointerdown',ev=>{ev.preventDefault();handled=true;tap(o)});
+  e.addEventListener('click',()=>{if(handled){handled=false;return}tap(o)});
+  o.el=e;b.appendChild(e);
+ }
+ msg('Tap an arrow 👆','Clear the path to launch it off the board');
+}
 function tap(o){
  if(locked||!o.el||o.gone)return;
  const bl=blocker(o.r,o.c,o.d),e=o.el;
- if(bl){lives--;hud();e.style.setProperty('--dx',D[o.d][1]);e.style.setProperty('--dy',D[o.d][0]);
+ if(bl){
+  lives--;hud();e.style.setProperty('--dx',D[o.d][1]);e.style.setProperty('--dy',D[o.d][0]);
   e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump');
   bl.el.classList.add('blk');setTimeout(()=>bl.el&&bl.el.classList.remove('blk'),500);
   try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}
-  if(lives<=0){locked=true;msg('Dil khatam 💔','Level '+lvl+' phir se try karo');$('go').style.display='inline-block'}
-  else msg('Rasta band hai! ❤️ kam hua','Pehle us arrow ko hatao jo saamne hai')}
- else{o.gone=true;grid[o.r][o.c]=null;left--;
+  if(lives<=0){locked=true;msg('Out of lives 💔','Retry Level '+lvl);$('go').style.display='inline-block'}
+  else msg('Path blocked! Lost a life','Clear the arrow in front of it first');
+ }else{
+  o.gone=true;grid[o.r][o.c]=null;left--;
   const p=e.offsetWidth+6,k=(n+1)*p;e.classList.add('fly');
   e.style.transform='translate('+D[o.d][1]*k+'px,'+D[o.d][0]*k+'px)';
   setTimeout(()=>e.remove(),520);
-  if(left<=0){locked=true;if(lvl>best){best=lvl;try{localStorage.setItem('arrowBest',best)}catch(x){}}
-   msg('Level '+lvl+' paar! 🎉');lvl++;setTimeout(build,1000)}}}
-$('hint').onclick=()=>{if(locked)return;
- for(const row of grid)for(const o of row)if(o&&!blocker(o.r,o.c,o.d)){o.el.classList.remove('hint');void o.el.offsetWidth;o.el.classList.add('hint');setTimeout(()=>o.el&&o.el.classList.remove('hint'),2200);return}};
+  if(left<=0){
+   locked=true;if(lvl>best){best=lvl;try{localStorage.setItem('arrowBest',best)}catch(x){}}
+   msg('Level '+lvl+' cleared! 🎉');lvl++;setTimeout(build,1000);
+  }
+ }
+}
+$('hint').onclick=()=>{
+ if(locked)return;
+ clearTimeout(hintTimer);if(hintEl)hintEl.classList.remove('hint');
+ for(const row of grid)for(const o of row)if(o&&!blocker(o.r,o.c,o.d)){
+  hintEl=o.el;o.el.classList.remove('hint');void o.el.offsetWidth;o.el.classList.add('hint');
+  hintTimer=setTimeout(()=>{if(hintEl)hintEl.classList.remove('hint')},2200);
+  return;
+ }
+};
 $('go').onclick=build;
 build();
 </script>

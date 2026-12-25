@@ -1,71 +1,113 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Stack Tower – Bas Ek Aur Baar!</title>
+<meta name="color-scheme" content="light dark">
+<title>Stack Tower – Keep Stacking!</title>
 <style>
 :root{--bg:#f4f1ec;--fg:#1d1a24;--mute:#7a7585;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14121c;--fg:#f3f0fa;--mute:#9a94ab;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#14121c;--fg:#f3f0fa;--mute:#9a94ab;color-scheme:dark}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 canvas{display:block;width:100%;height:100%}
 #hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:0;right:0;text-align:center;pointer-events:none}
-#score{font-size:64px;font-weight:800;line-height:1}
+#score{font-size:clamp(48px,12vw,68px);font-weight:800;line-height:1}
 #sub{font-size:14px;color:var(--mute);margin-top:4px}
-#msg{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12%);text-align:center;pointer-events:none;font-size:20px;font-weight:700}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 12%);text-align:center;pointer-events:none;font-size:20px;font-weight:700;text-wrap:balance}
 #msg small{display:block;font-weight:400;font-size:14px;color:var(--mute);margin-top:6px}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" aria-label="Stack Tower game canvas"></canvas>
 <div id="hud"><div id="score">0</div><div id="sub"></div></div>
 <div id="msg"></div>
 <script>
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const $s=document.getElementById('score'),$sub=document.getElementById('sub'),$m=document.getElementById('msg');
-let W,H,dpr,bg='#f4f1ec',BH=30,BW0;
-let stack,cur,score,over,combo,cam,camT,best=0,flash=0,pop=[],started=false;
+let W=360,H=640,dpr=1,bg='#f4f1ec',BH=30,BW0=200;
+let stack=[],cur=null,score=0,over=false,combo=0,cam=0,camT=0,best=0,flash=0,pop=[],started=false,last=0;
 try{best=+localStorage.getItem('stackBest')||0}catch(e){}
-function rs(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);BW0=Math.min(W*0.55,260);bg=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme'){applyTheme(e.data.theme);setTimeout(rs,20)}});
+function rs(){
+ dpr=window.devicePixelRatio||1;W=cv.clientWidth||innerWidth;H=cv.clientHeight||innerHeight;
+ cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ BW0=Math.min(W*0.55,260);
+ bg=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#f4f1ec';
+ if(cur){cur.x=Math.max(0,Math.min(W-cur.w,cur.x))}
+}
 addEventListener('resize',rs);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(rs,50));
-function spawn(w){const l=score%2==0;cur={w:w,x:l?0:W-w,dir:l?1:-1}}
-function reset(){stack=[{x:(W-BW0)/2,w:BW0}];score=0;over=false;combo=0;cam=0;camT=0;pop=[];spawn(BW0);ui();$m.innerHTML=started?'':'Tap karo block rokne ke liye<small>Jitna seedha, utna unchaa tower</small>'}
+function spawn(w){const l=score%2===0;cur={w,x:l?0:W-w,dir:l?1:-1}}
+function reset(){
+ stack=[{x:(W-BW0)/2,w:BW0}];score=0;over=false;combo=0;cam=0;camT=0;pop=[];flash=0;
+ spawn(BW0);ui();
+ $m.innerHTML=started?'':'Tap to drop the block<small>Stack them straight to build higher</small>';
+}
 function ui(){$s.textContent=score;$sub.textContent=over?'':'Best: '+best}
 function hue(i){return (i*14+200)%360}
 function act(){
  if(over){reset();return}
  started=true;$m.innerHTML='';
  const t=stack[stack.length-1],d=cur.x-t.x;
- if(Math.abs(d)<6){cur.x=t.x;cur.w=t.w;combo++;flash=1;if(combo>=3)cur.w=Math.min(cur.w+8,BW0);}
- else{combo=0;const ov=t.w-Math.abs(d);
+ if(Math.abs(d)<6){
+  cur.x=t.x;cur.w=t.w;combo++;flash=1;
+  if(combo>=3)cur.w=Math.min(cur.w+8,BW0);
+ }else{
+  combo=0;const ov=t.w-Math.abs(d);
   if(ov<=0){end();return}
   pop.push({x:d>0?cur.x+ov:cur.x,w:Math.abs(d),y:stack.length,vy:0,h:hue(stack.length)});
-  if(d<0)cur.x=t.x;cur.w=ov}
+  if(d<0)cur.x=t.x;
+  cur.w=ov;
+ }
  stack.push({x:cur.x,w:cur.w});score++;camT=Math.max(0,(stack.length-7)*BH);
  spawn(cur.w);ui();
 }
-function end(){over=true;pop.push({x:cur.x,w:cur.w,y:stack.length,vy:0,h:hue(stack.length)});
- let nb=score>best;if(nb){best=score;try{localStorage.setItem('stackBest',best)}catch(e){}}
+function end(){
+ over=true;
+ pop.push({x:cur.x,w:cur.w,y:stack.length,vy:0,h:hue(stack.length)});
+ const nb=score>best;if(nb){best=score;try{localStorage.setItem('stackBest',best)}catch(e){}}
  $sub.textContent='';
- $m.innerHTML=(nb?'🏆 Naya record: '+score:'Score: '+score+' · Best: '+best)+'<small>Tap karo – ek aur try!</small>'}
+ $m.innerHTML=(nb?'🏆 New record: '+score:'Score: '+score+' · Best: '+best)+'<small>Tap or press Space to play again</small>';
+}
 cv.addEventListener('pointerdown',e=>{e.preventDefault();act()});
-addEventListener('keydown',e=>{if(e.code==='Space')act()});
-function frame(){
- if(!over){const sp=2.2+Math.min(score*0.09,5.5);cur.x+=cur.dir*sp;
-  if(cur.x<=0){cur.x=0;cur.dir=1}if(cur.x+cur.w>=W){cur.x=W-cur.w;cur.dir=-1}}
- cam+=(camT-cam)*0.12;flash*=0.9;
+addEventListener('keydown',e=>{if((e.code==='Space'||e.code==='Enter')&&!e.repeat){e.preventDefault();act()}});
+function frame(t){
+ const dt=last?Math.min((t-last)/1000,0.05):1/60;last=t;
+ const k=dt*60;
+ if(!over&&cur){
+  const sp=(2.2+Math.min(score*0.09,5.5))*k;
+  cur.x+=cur.dir*sp;
+  if(cur.x<=0){cur.x=0;cur.dir=1}
+  if(cur.x+cur.w>=W){cur.x=W-cur.w;cur.dir=-1}
+ }
+ cam+=(camT-cam)*(1-Math.pow(0.88,k));
+ flash*=Math.pow(0.9,k);
  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
  const base=H-BH*2;
- const draw=(x,w,i,a)=>{ctx.fillStyle='hsl('+hue(i)+',70%,'+(55+flash*(i==stack.length-1?20:0))+'%)';ctx.globalAlpha=a==null?1:a;ctx.fillRect(x,base-i*BH+cam,w,BH-2);ctx.globalAlpha=1};
+ const draw=(x,w,i)=>{
+  ctx.fillStyle='hsl('+hue(i)+',70%,'+(55+flash*(i===stack.length-1?20:0))+'%)';
+  ctx.fillRect(x,base-i*BH+cam,w,BH-2);
+ };
  stack.forEach((b,i)=>draw(b.x,b.w,i));
- if(!over)draw(cur.x,cur.w,stack.length);
- pop.forEach(p=>{p.vy+=0.6;p.y-=p.vy/BH;ctx.fillStyle='hsl('+p.h+',70%,55%)';ctx.globalAlpha=Math.max(0,1-p.vy/25);ctx.fillRect(p.x,base-p.y*BH+cam,p.w,BH-2);ctx.globalAlpha=1});
+ if(!over&&cur)draw(cur.x,cur.w,stack.length);
+ pop.forEach(p=>{
+  p.vy+=0.6*k;p.y-=(p.vy*k)/BH;
+  ctx.fillStyle='hsl('+p.h+',70%,55%)';
+  ctx.globalAlpha=Math.max(0,1-p.vy/25);
+  ctx.fillRect(p.x,base-p.y*BH+cam,p.w,BH-2);
+  ctx.globalAlpha=1;
+ });
  pop=pop.filter(p=>p.vy<25);
- if(combo>1&&!over){ctx.fillStyle='hsl(45,95%,55%)';ctx.font='700 18px system-ui';ctx.textAlign='center';ctx.fillText('PERFECT x'+combo+' 🔥',W/2,H*0.28)}
- requestAnimationFrame(frame)}
-rs();reset();frame();
+ if(combo>1&&!over){
+  ctx.fillStyle='hsl(45,95%,52%)';ctx.font='700 18px system-ui,sans-serif';
+  ctx.textAlign='center';ctx.fillText('PERFECT x'+combo+' 🔥',W/2,H*0.28);
+ }
+ requestAnimationFrame(frame);
+}
+rs();reset();requestAnimationFrame(frame);
 </script>
 </body>
 </html>

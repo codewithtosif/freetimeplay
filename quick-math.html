@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Quick Math – 60s Brain Blitz</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--fg:#1f1b2e;--mute:#7a7585;--line:#e2dcd0;--acc:#1971c2;--good:#2f9e44;--bad:#e03131;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12131b;--card:#1f2130;--fg:#f2f4fb;--mute:#9aa0b8;--line:#32364d;--acc:#4dabf7;--good:#51cf66;--bad:#ff6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12131b;--card:#1f2130;--fg:#f2f4fb;--mute:#9aa0b8;--line:#32364d;--acc:#4dabf7;--good:#51cf66;--bad:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+#app{height:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:14px}
+#top{display:flex;justify-content:space-between;width:min(92vw,380px);font-weight:800;font-size:18px;text-align:center}
+#top small{display:block;font-size:11px;color:var(--mute);font-weight:600;text-transform:uppercase}
+#bar{width:min(92vw,380px);height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+#bar i{display:block;height:100%;width:100%;background:var(--acc);transition:width .1s linear}
+#q{width:min(92vw,380px);background:var(--card);border:2px solid var(--line);border-radius:22px;padding:30px 16px;text-align:center;font-size:clamp(34px,10vw,52px);font-weight:900;min-height:116px;display:flex;align-items:center;justify-content:center}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(92vw,380px)}
+.opt{border:2px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:26px;font-weight:800;border-radius:16px;min-height:66px;cursor:pointer;transition:transform .08s,background .1s}
+.opt:active{transform:scale(.96)}
+.opt.good{background:var(--good);color:#fff;border-color:var(--good)}
+.opt.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+#msg{font-size:16px;font-weight:700;min-height:24px;text-align:center;color:var(--mute)}
+#go{border:none;background:var(--acc);color:#fff;font:inherit;font-weight:700;padding:12px 32px;border-radius:14px;min-height:48px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top">
+  <div><span id="tm">60</span><small>Seconds</small></div>
+  <div><span id="sc">0</span><small id="bs">Best 0</small></div>
+  <div><span id="st">x1</span><small>Streak</small></div>
+ </div>
+ <div id="bar"><i id="fill"></i></div>
+ <div id="q">? + ?</div>
+ <div id="opts"></div>
+ <div id="msg">Solve as many equations as you can in 60s!</div>
+ <button id="go">Start Blitz</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let score=0,streak=0,time=60,run=false,ans=0,best=0,tick=null,lastNow=0,lock=false;
+try{best=+localStorage.getItem('mathBest')||0}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function hud(){
+ $('tm').textContent=Math.ceil(time);$('sc').textContent=score;
+ $('bs').textContent='Best '+best;$('st').textContent='x'+Math.min(5,1+Math.floor(streak/3));
+ $('fill').style.width=Math.max(0,time/60*100)+'%';
+}
+function nextQ(){
+ lock=false;
+ const lvl=Math.min(30,score);
+ const ops=lvl<6?['+','-']:['+','-','×'];
+ const op=ops[Math.floor(Math.random()*ops.length)];
+ let a,b;
+ if(op==='+'){a=rnd(2,10+lvl*2);b=rnd(2,10+lvl*2);ans=a+b}
+ else if(op==='-'){a=rnd(5,15+lvl*2);b=rnd(1,a-1);ans=a-b}
+ else{a=rnd(2,6+Math.floor(lvl/4));b=rnd(2,9);ans=a*b}
+ $('q').textContent=a+' '+op+' '+b;
+ const set=new Set([ans]);
+ while(set.size<4){const d=rnd(-9,9);if(d!==0&&ans+d>=0)set.add(ans+d)}
+ const opts=[...set].sort(()=>Math.random()-.5);
+ const el=$('opts');el.innerHTML='';
+ opts.forEach(v=>{
+  const bt=document.createElement('button');bt.className='opt';bt.textContent=v;
+  bt.onclick=()=>pick(v,bt);el.appendChild(bt);
+ });
+}
+function pick(v,bt){
+ if(!run||lock)return;
+ lock=true;
+ if(v===ans){
+  streak++;const mult=Math.min(5,1+Math.floor(streak/3));
+  score+=10*mult;bt.classList.add('good');
+  $('msg').textContent='Correct! +'+10*mult;
+ }else{
+  streak=0;time=Math.max(0,time-3);bt.classList.add('bad');
+  $('msg').textContent='Oops! Answer was '+ans+' (-3s)';
+ }
+ hud();setTimeout(()=>{if(run)nextQ()},220);
+}
+function start(){
+ score=0;streak=0;time=60;run=true;lastNow=Date.now();
+ $('go').style.display='none';$('msg').textContent='Go fast for streak multipliers!';
+ hud();nextQ();
+ clearInterval(tick);
+ tick=setInterval(()=>{
+  const now=Date.now();time-=Math.min((now-lastNow)/1000,0.5);lastNow=now;
+  hud();
+  if(time<=0){
+   run=false;clearInterval(tick);
+   const nb=score>best;if(nb){best=score;try{localStorage.setItem('mathBest',best)}catch(e){}}
+   hud();$('q').textContent='Score: '+score;
+   $('opts').innerHTML='';
+   $('msg').textContent=nb?'🏆 New record! Best: '+best:'Time up! Best: '+best;
+   $('go').textContent='Play Again';$('go').style.display='inline-block';
+  }
+ },100);
+}
+$('go').onclick=start;hud();
+</script>
+</body>
+</html>

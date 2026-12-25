@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Tic Tac Toe – AI &amp; 2-Player</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--fg:#1f1b2e;--mute:#7a7585;--line:#e2dcd0;--x:#ff6b35;--o:#2b8a3e;--win:#fff3bf;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#13111c;--card:#211d30;--fg:#f3f0fa;--mute:#9a94b0;--line:#332d4a;--x:#ff8b5e;--o:#51cf66;--win:#3d3518;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#13111c;--card:#211d30;--fg:#f3f0fa;--mute:#9a94b0;--line:#332d4a;--x:#ff8b5e;--o:#51cf66;--win:#3d3518;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+#app{height:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:12px}
+#modes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:12px;min-height:40px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--x);color:#fff;border-color:var(--x)}
+#score{display:flex;gap:18px;font-size:14px;font-weight:700;color:var(--mute)}
+#score b{display:block;font-size:24px;color:var(--fg);text-align:center}
+#board{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;width:min(90vw,46dvh,360px);aspect-ratio:1}
+.c{border:2px solid var(--line);border-radius:18px;background:var(--card);font-size:clamp(36px,12vw,60px);font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--fg);padding:0;min-width:0;min-height:0;overflow:hidden;line-height:1;transition:transform .08s,background .15s}
+.c:active{transform:scale(.95)}
+.c.x{color:var(--x)}.c.o{color:var(--o)}.c.w{background:var(--win);border-color:var(--x)}
+#msg{min-height:28px;font-size:18px;font-weight:800;text-align:center}
+#go{border:none;background:var(--x);color:#fff;font:inherit;font-weight:700;padding:12px 28px;border-radius:14px;min-height:46px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="modes">
+  <button class="pill" data-m="hard" aria-pressed="true">vs Smart AI</button>
+  <button class="pill" data-m="easy" aria-pressed="false">vs Easy AI</button>
+  <button class="pill" data-m="pvp" aria-pressed="false">2 Players</button>
+ </div>
+ <div id="score"><div>X Wins<b id="sx">0</b></div><div>Draws<b id="sd">0</b></div><div>O Wins<b id="so">0</b></div></div>
+ <div id="msg">Your turn (X)</div>
+ <div id="board" role="group" aria-label="Tic Tac Toe board"></div>
+ <button id="go">New Round</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const WINS=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let b=Array(9).fill(''),turn='X',over=false,mode='hard',sc={X:0,D:0,O:0},winLine=[];
+try{const s=JSON.parse(localStorage.getItem('tttScore')||'null');if(s)sc=s}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
+function winner(arr){for(const l of WINS){if(arr[l[0]]&&arr[l[0]]===arr[l[1]]&&arr[l[1]]===arr[l[2]])return{p:arr[l[0]],l}}return arr.every(Boolean)?{p:'D',l:[]}:null}
+function minimax(arr,isMax){
+ const w=winner(arr);
+ if(w)return w.p==='O'?10:w.p==='X'?-10:0;
+ let best=isMax?-99:99;
+ for(let i=0;i<9;i++){
+  if(arr[i])continue;
+  arr[i]=isMax?'O':'X';
+  const v=minimax(arr,!isMax);
+  arr[i]='';
+  best=isMax?Math.max(best,v):Math.min(best,v);
+ }
+ return best;
+}
+function aiMove(){
+ const free=b.map((v,i)=>v?-1:i).filter(i=>i>=0);
+ if(!free.length||over)return;
+ let pick;
+ if(mode==='easy'){pick=free[Math.floor(Math.random()*free.length)]}
+ else{
+  let best=-99;
+  for(const i of free){
+   b[i]='O';const v=minimax(b,false);b[i]='';
+   if(v>best){best=v;pick=i}
+  }
+ }
+ play(pick);
+}
+function play(i){
+ if(over||b[i])return;
+ b[i]=turn;
+ const w=winner(b);
+ if(w){
+  over=true;winLine=w.l;sc[w.p]++;
+  try{localStorage.setItem('tttScore',JSON.stringify(sc));localStorage.setItem('tttBest',sc.X)}catch(e){}
+  $('msg').textContent=w.p==='D'?"It's a Draw!":(mode==='pvp'?w.p+' Wins! 🎉':(w.p==='X'?'You Win! 🎉':'AI Wins! 🤖'));
+ }else{
+  turn=turn==='X'?'O':'X';
+  $('msg').textContent=mode==='pvp'?(turn+"'s turn"):(turn==='X'?'Your turn (X)':'AI thinking…');
+ }
+ render();
+ if(!over&&mode!=='pvp'&&turn==='O')setTimeout(aiMove,260);
+}
+function render(){
+ $('sx').textContent=sc.X;$('sd').textContent=sc.D;$('so').textContent=sc.O;
+ const el=$('board');el.innerHTML='';
+ b.forEach((v,i)=>{
+  const bt=document.createElement('button');
+  bt.className='c'+(v?' '+v.toLowerCase():'')+(winLine.includes(i)?' w':'');
+  bt.textContent=v;bt.setAttribute('aria-label','Cell '+(i+1)+(v?', '+v:', empty'));
+  bt.onclick=()=>{if(mode!=='pvp'&&turn==='O')return;play(i)};
+  el.appendChild(bt);
+ });
+}
+function reset(){b=Array(9).fill('');turn='X';over=false;winLine=[];$('msg').textContent=mode==='pvp'?"X's turn":'Your turn (X)';render()}
+document.querySelectorAll('#modes .pill').forEach(p=>p.onclick=()=>{
+ mode=p.dataset.m;
+ document.querySelectorAll('#modes .pill').forEach(x=>x.setAttribute('aria-pressed',String(x===p)));
+ reset();
+});
+$('go').onclick=reset;
+render();
+</script>
+</body>
+</html>

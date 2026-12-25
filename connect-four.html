@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Four in a Row – Strategy Classic</title>
+<style>
+:root{--bg:#f2f4f8;--board:#2b59c3;--hole:#e6ebf5;--fg:#1a2238;--mute:#63708d;--p1:#ff595e;--p2:#ffca3a;--line:#d4dced;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1320;--board:#1d3b8a;--hole:#111829;--fg:#edf2ff;--mute:#94a3c7;--p1:#ff6b6b;--p2:#ffd43b;--line:#283452;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1320;--board:#1d3b8a;--hole:#111829;--fg:#edf2ff;--mute:#94a3c7;--p1:#ff6b6b;--p2:#ffd43b;--line:#283452;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;overflow:hidden}
+#app{height:100%;max-width:480px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px}
+#top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.pill{border:1px solid var(--line);background:var(--hole);color:var(--fg);font:inherit;font-size:13px;font-weight:700;padding:8px 14px;border-radius:12px;min-height:40px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--board);color:#fff;border-color:var(--board)}
+#msg{font-size:18px;font-weight:800;min-height:28px;text-align:center}
+#stats{font-size:13px;color:var(--mute);font-weight:600}
+#board{background:var(--board);padding:8px;border-radius:18px;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(6,1fr);gap:6px;width:min(94vw,440px);aspect-ratio:7/6;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.cell{border:none;border-radius:50%;background:var(--hole);padding:0;min-width:0;min-height:0;cursor:pointer;position:relative;transition:transform .12s}
+.cell.p1{background:var(--p1);animation:drop .22s ease-out}
+.cell.p2{background:var(--p2);animation:drop .22s ease-out}
+.cell.w{outline:3px solid #fff;box-shadow:0 0 12px rgba(255,255,255,.85)}
+@keyframes drop{from{transform:translateY(-40px) scale(.9)}to{transform:none}}
+#go{border:none;background:var(--p1);color:#fff;font:inherit;font-weight:700;padding:11px 28px;border-radius:14px;min-height:44px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="top">
+  <button class="pill" data-m="ai" aria-pressed="true">vs AI</button>
+  <button class="pill" data-m="pvp" aria-pressed="false">2 Players</button>
+ </div>
+ <div id="stats">Red Wins: <span id="sr">0</span> · Yellow Wins: <span id="sy">0</span></div>
+ <div id="msg">Your turn (Red)</div>
+ <div id="board" role="group" aria-label="Four in a Row board"></div>
+ <button id="go">New Game</button>
+</div>
+<script>
+const $=id=>document.getElementById(id),R=6,C=7;
+let g=[],turn=1,over=false,mode='ai',winSet=new Set(),wins={1:0,2:0},busy=false;
+try{const s=JSON.parse(localStorage.getItem('c4Score')||'null');if(s)wins=s}catch(e){}
+function applyTheme(t){if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme}
+applyTheme(new URLSearchParams(location.search).get('theme'));
+addEventListener('message',e=>{if(e.data&&e.data.type==='ftp-theme')applyTheme(e.data.theme)});
+function findRow(arr,c){for(let r=R-1;r>=0;r--)if(arr[r][c]===0)return r;return -1}
+function checkWin(arr,p){
+ const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+  if(arr[r][c]!==p)continue;
+  for(const [dr,dc] of dirs){
+   const pts=[[r,c]];
+   for(let k=1;k<4;k++){
+    const y=r+dr*k,x=c+dc*k;
+    if(y>=0&&y<R&&x>=0&&x<C&&arr[y][x]===p)pts.push([y,x]);else break;
+   }
+   if(pts.length===4)return pts;
+  }
+ }
+ return null;
+}
+function aiCol(){
+ const valid=[];for(let c=0;c<C;c++)if(findRow(g,c)>=0)valid.push(c);
+ if(!valid.length)return -1;
+ for(const c of valid){const r=findRow(g,c);g[r][c]=2;const w=checkWin(g,2);g[r][c]=0;if(w)return c}
+ for(const c of valid){const r=findRow(g,c);g[r][c]=1;const w=checkWin(g,1);g[r][c]=0;if(w)return c}
+ const pref=[3,2,4,1,5,0,6].filter(c=>valid.includes(c));
+ let best=-1e9,pick=pref[0];
+ for(const c of pref){
+  const r=findRow(g,c);
+  let score=Math.random()*2+(3-Math.abs(c-3))*3;
+  g[r][c]=2;
+  const oppCanWin=valid.some(oc=>{const or=findRow(g,oc);if(or<0)return false;g[or][oc]=1;const w=checkWin(g,1);g[or][oc]=0;return !!w});
+  if(oppCanWin)score-=50;
+  g[r][c]=0;
+  if(score>best){best=score;pick=c}
+ }
+ return pick;
+}
+function drop(c){
+ if(over||busy)return;
+ const r=findRow(g,c);if(r<0)return;
+ g[r][c]=turn;
+ const w=checkWin(g,turn);
+ if(w){
+  over=true;winSet=new Set(w.map(([y,x])=>y+','+x));wins[turn]++;
+  try{localStorage.setItem('c4Score',JSON.stringify(wins));localStorage.setItem('c4Best',wins[1])}catch(e){}
+  $('msg').textContent=mode==='pvp'?(turn===1?'Red Wins! 🎉':'Yellow Wins! 🎉'):(turn===1?'You Win! 🎉':'AI Wins! 🤖');
+ }else if(g[0].every(v=>v!==0)){
+  over=true;$('msg').textContent="It's a Draw!";
+ }else{
+  turn=turn===1?2:1;
+  $('msg').textContent=mode==='pvp'?(turn===1?"Red's turn":"Yellow's turn"):(turn===1?'Your turn (Red)':'AI thinking…');
+ }
+ render();
+ if(!over&&mode==='ai'&&turn===2){busy=true;setTimeout(()=>{busy=false;drop(aiCol())},320)}
+}
+function render(){
+ $('sr').textContent=wins[1];$('sy').textContent=wins[2];
+ const el=$('board');el.innerHTML='';
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+  const v=g[r][c],bt=document.createElement('button');
+  bt.className='cell'+(v?' p'+v:'')+(winSet.has(r+','+c)?' w':'');
+  bt.setAttribute('aria-label','Column '+(c+1)+', Row '+(r+1));
+  bt.onclick=()=>drop(c);
+  el.appendChild(bt);
+ }
+}
+function reset(){g=Array.from({length:R},()=>Array(C).fill(0));turn=1;over=false;busy=false;winSet=new Set();$('msg').textContent=mode==='pvp'?"Red's turn":'Your turn (Red)';render()}
+document.querySelectorAll('#top .pill').forEach(p=>p.onclick=()=>{
+ mode=p.dataset.m;
+ document.querySelectorAll('#top .pill').forEach(x=>x.setAttribute('aria-pressed',String(x===p)));
+ reset();
+});
+$('go').onclick=reset;reset();
+</script>
+</body>
+</html>

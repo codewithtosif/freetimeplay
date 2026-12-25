@@ -1,13 +1,14 @@
 {
  "name": "Free Time Play",
  "short_name": "Free Time Play",
- "description": "8 mast games ek hi app mein",
+ "description": "20 offline games in one bundle — Arcade, Puzzle, Brain, Board & Reflex",
+ "lang": "en",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
- "background_color": "#14121c",
- "theme_color": "#ff7a45",
+ "background_color": "#12101a",
+ "theme_color": "#ff6b35",
  "icons": [
   {
    "src": "icon-192.png",
